@@ -65,3 +65,36 @@ export const getBadgeDetails = (badge: 'platinum' | 'gold' | 'silver' | 'bronze'
       };
   }
 };
+
+export const parseBloodGroupQuery = (raw: string): 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-' | null => {
+  if (!raw) return null;
+  const cleaned = raw.trim().toUpperCase().replace(/\s+/g, '');
+  const lower = raw.trim().toLowerCase();
+
+  const validGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
+  if (validGroups.includes(cleaned as any)) {
+    return cleaned as any;
+  }
+
+  // Bengali script & verbal variations
+  if (/^(এবি\+|এবি\s*পজিটিভ|ab\s*positive|ab\s*pos|\+ab)$/i.test(lower)) return 'AB+';
+  if (/^(এবি\-|এবি\s*নেগেটিভ|ab\s*negative|ab\s*neg|\-ab)$/i.test(lower)) return 'AB-';
+  if (/^(এ\+|এ\s*পজিটিভ|a\s*positive|a\s*pos|\+a)$/i.test(lower)) return 'A+';
+  if (/^(এ\-|এ\s*নেগেটিভ|a\s*negative|a\s*neg|\-a)$/i.test(lower)) return 'A-';
+  if (/^(বি\+|বি\s*পজিটিভ|b\s*positive|b\s*pos|\+b)$/i.test(lower)) return 'B+';
+  if (/^(বি\-|বি\s*নেগেটিভ|b\s*negative|b\s*neg|\-b)$/i.test(lower)) return 'B-';
+  if (/^(ও\+|ও\s*পজিটিভ|o\s*positive|o\s*pos|\+o)$/i.test(lower)) return 'O+';
+  if (/^(ও\-|ও\s*নেগেটিভ|o\s*negative|o\s*neg|\-o)$/i.test(lower)) return 'O-';
+
+  for (const bg of validGroups) {
+    const posWord = bg.replace('+', 'POSITIVE');
+    const negWord = bg.replace('-', 'NEGATIVE');
+    const posShort = bg.replace('+', 'POS');
+    const negShort = bg.replace('-', 'NEG');
+    if (cleaned === posWord || cleaned === negWord || cleaned === posShort || cleaned === negShort) {
+      return bg;
+    }
+  }
+
+  return null;
+};

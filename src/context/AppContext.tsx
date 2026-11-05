@@ -185,40 +185,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (currentUser) {
       safeStorage.setItem(LOCAL_STORAGE_PREFIX + 'current_user', currentUser);
-      const uid = firebaseUser?.uid || currentUser.id;
-      chatService.syncUserProfile({
-        userId: uid,
-        name: currentUser.name,
-        phone: currentUser.phone,
-        bloodGroup: currentUser.bloodGroup,
-        district: currentUser.district,
-        upazila: currentUser.upazila,
-        isAvailable: currentUser.isAvailable,
-        isOnline: true,
-      });
     } else {
       safeStorage.removeItem(LOCAL_STORAGE_PREFIX + 'current_user');
     }
-  }, [currentUser, firebaseUser]);
 
-  // Seed initial mock donors into Firestore users collection for discovery
-  useEffect(() => {
-    const seededKey = LOCAL_STORAGE_PREFIX + 'firestore_seeded_v1';
-    if (!safeStorage.getItem(seededKey, false)) {
-      INITIAL_DONORS.forEach(d => {
-        chatService.syncUserProfile({
-          userId: d.id,
-          name: d.name,
-          phone: d.phone,
-          bloodGroup: d.bloodGroup,
-          district: d.district,
-          upazila: d.upazila,
-          isAvailable: d.isAvailable,
-        });
+    if (firebaseUser?.uid && currentUser) {
+      chatService.syncUserProfile({
+        userId: firebaseUser.uid,
+        name: currentUser.name || firebaseUser.displayName || 'Anonymous User',
+        phone: currentUser.phone || '',
+        bloodGroup: currentUser.bloodGroup || 'O+',
+        district: currentUser.district || 'ঢাকা',
+        upazila: currentUser.upazila || '',
+        isAvailable: currentUser.isAvailable !== false,
+        isOnline: true,
       });
-      safeStorage.setItem(seededKey, true);
     }
-  }, []);
+  }, [currentUser, firebaseUser]);
 
   // 6. Admin
   const [isAdmin, setIsAdmin] = useState<boolean>(() => {
@@ -314,19 +297,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Subscribe to unread messages across user conversations
   useEffect(() => {
-    const uid = firebaseUser?.uid || currentUser?.id;
-    if (!uid) return;
+    if (!firebaseUser?.uid) {
+      setTotalChatUnreadCount(0);
+      return;
+    }
 
-    const unsubscribe = chatService.subscribeToConversations(uid, convList => {
+    const unsubscribe = chatService.subscribeToConversations(firebaseUser.uid, convList => {
       let unreadSum = 0;
       convList.forEach(c => {
-        unreadSum += c.unreadCounts?.[uid] || 0;
+        unreadSum += c.unreadCounts?.[firebaseUser.uid] || 0;
       });
       setTotalChatUnreadCount(unreadSum);
     });
 
     return () => unsubscribe();
-  }, [firebaseUser, currentUser]);
+  }, [firebaseUser]);
 
   const startChatWithDonor = (donor: any) => {
     const partnerId = donor.userId || donor.id;

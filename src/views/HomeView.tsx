@@ -47,7 +47,7 @@ export const HomeView: React.FC = () => {
 
   const handleHeroSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    navigateToSearchWithFilters(selectedGroup, selectedDistrict);
+    navigateToSearchWithFilters(selectedGroup || '', '');
   };
 
   // Stats calculation
@@ -119,51 +119,32 @@ export const HomeView: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     {/* Blood Group Select */}
-                    <div className="sm:col-span-5">
+                    <div className="sm:col-span-8">
                       <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        {language === 'bn' ? 'রক্তের গ্রুপ' : 'Blood Group'}
+                        {language === 'bn' ? 'কাঙ্ক্ষিত রক্তের গ্রুপ নির্বাচন করুন' : 'Select Blood Group'}
                       </label>
                       <select
                         value={selectedGroup}
                         onChange={e => setSelectedGroup(e.target.value as BloodGroup)}
-                        className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 focus:border-rose-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        className="w-full rounded-xl border border-rose-300 dark:border-rose-900/60 bg-rose-50/40 dark:bg-slate-800 px-4 py-2.5 text-sm font-black text-rose-700 dark:text-rose-400 focus:border-rose-600 focus:bg-white focus:outline-none"
                       >
-                        <option value="">{language === 'bn' ? 'সব গ্রুপ' : 'All Groups'}</option>
+                        <option value="">{language === 'bn' ? 'রক্তের গ্রুপ বেছে নিন (সব গ্রুপ)' : 'Select Blood Group (All)'}</option>
                         {bloodGroups.map(bg => (
                           <option key={bg} value={bg}>
-                            {bg}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* District Select */}
-                    <div className="sm:col-span-4">
-                      <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        {language === 'bn' ? 'জেলা' : 'District'}
-                      </label>
-                      <select
-                        value={selectedDistrict}
-                        onChange={e => setSelectedDistrict(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:border-rose-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                      >
-                        <option value="">{language === 'bn' ? 'সমগ্র বাংলাদেশ' : 'All Districts'}</option>
-                        {ALL_DISTRICTS.map(d => (
-                          <option key={d} value={d}>
-                            {d}
+                            {bg} রক্তের গ্রুপ
                           </option>
                         ))}
                       </select>
                     </div>
 
                     {/* Search Button */}
-                    <div className="sm:col-span-3 flex items-end">
+                    <div className="sm:col-span-4 flex items-end">
                       <button
                         type="submit"
                         className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 py-2.5 px-4 text-sm font-bold text-white shadow-md shadow-rose-600/20 active:scale-95 transition-all"
                       >
                         <Search className="h-4 w-4" />
-                        <span>{language === 'bn' ? 'সার্চ' : 'Search'}</span>
+                        <span>{language === 'bn' ? 'ডোনার খুঁজুন' : 'Find Donors'}</span>
                       </button>
                     </div>
                   </div>
@@ -172,10 +153,10 @@ export const HomeView: React.FC = () => {
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                        {language === 'bn' ? '⚡ দ্রুত এক ক্লিকে গ্রুপ বেছে নিন:' : '⚡ 1-Tap Blood Group Search:'}
+                        {language === 'bn' ? '⚡ শুধু রক্তের গ্রুপে ক্লিক করলেই রক্তদাতা দেখতে পাবেন:' : '⚡ Tap a blood group to view donors instantly:'}
                       </span>
                       <span className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold">
-                        {language === 'bn' ? 'তাৎক্ষণিক রক্তদাতা' : 'Instant Donors'}
+                        {language === 'bn' ? 'তাৎক্ষণিক ফলাফল' : 'Instant Results'}
                       </span>
                     </div>
                     <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
@@ -183,8 +164,8 @@ export const HomeView: React.FC = () => {
                         <button
                           key={bg}
                           type="button"
-                          onClick={() => navigateToSearchWithFilters(bg, selectedDistrict)}
-                          className="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-slate-100 hover:bg-rose-600 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-800 dark:text-slate-200 transition-all font-black text-xs shadow-2xs group"
+                          onClick={() => navigateToSearchWithFilters(bg, '')}
+                          className="flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-slate-100 hover:bg-rose-600 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-800 dark:text-slate-200 transition-all font-black text-xs shadow-2xs group"
                           title={`${bg} রক্তদাতা খুঁজুন`}
                         >
                           <span className="group-hover:scale-110 transition-transform">{bg}</span>

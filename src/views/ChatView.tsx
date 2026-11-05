@@ -44,7 +44,7 @@ export const ChatView: React.FC = () => {
     donors,
   } = useApp();
 
-  const currentUserId = firebaseUser?.uid || currentUser?.id || 'guest_user';
+  const currentUserId = firebaseUser?.uid;
   const currentUserName = currentUser?.name || firebaseUser?.displayName || 'রক্তবন্ধু ইউজার';
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -86,7 +86,10 @@ export const ChatView: React.FC = () => {
 
   // Subscribe to real-time conversations list
   useEffect(() => {
-    if (!currentUserId) return;
+    if (!currentUserId) {
+      setConversations([]);
+      return;
+    }
 
     const unsubscribe = chatService.subscribeToConversations(currentUserId, convList => {
       setConversations(convList);
@@ -97,10 +100,10 @@ export const ChatView: React.FC = () => {
 
   // Handle activeChatPartner passed from donor card
   useEffect(() => {
-    if (activeChatPartner && activeChatPartner.userId !== currentUserId) {
+    if (activeChatPartner && currentUserId && activeChatPartner.userId !== currentUserId) {
       startChatWithUser(activeChatPartner);
     }
-  }, [activeChatPartner]);
+  }, [activeChatPartner, currentUserId]);
 
   // Real-time messages listener when activeConversationId changes
   useEffect(() => {
@@ -115,9 +118,11 @@ export const ChatView: React.FC = () => {
       setIsLoadingMessages(false);
 
       // Auto-mark unread messages as read
-      const unreads = msgs.filter(m => m.senderId !== currentUserId && m.status !== 'read');
-      if (unreads.length > 0) {
-        chatService.markMessagesAsRead(activeConversationId, currentUserId, unreads);
+      if (currentUserId) {
+        const unreads = msgs.filter(m => m.senderId !== currentUserId && m.status !== 'read');
+        if (unreads.length > 0) {
+          chatService.markMessagesAsRead(activeConversationId, currentUserId, unreads);
+        }
       }
     });
 
@@ -131,6 +136,15 @@ export const ChatView: React.FC = () => {
 
   // Start chat with user
   const startChatWithUser = async (partner: ChatUser) => {
+    if (!currentUserId) {
+      showToast(
+        language === 'bn'
+          ? 'সংযোগ স্থাপন হচ্ছে, অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন...'
+          : 'Connecting to chat server, please wait...',
+        'info'
+      );
+      return;
+    }
     if (partner.userId === currentUserId) return;
     try {
       setActivePartnerProfile(partner);
@@ -192,7 +206,7 @@ export const ChatView: React.FC = () => {
   // Send message
   const handleSendMessage = async (customText?: string) => {
     const textToSend = customText || inputText;
-    if (!textToSend.trim() || !activeConversationId || !activePartnerProfile) return;
+    if (!textToSend.trim() || !activeConversationId || !activePartnerProfile || !currentUserId) return;
 
     const recipientId = activePartnerProfile.userId;
     setInputText('');
@@ -224,7 +238,7 @@ export const ChatView: React.FC = () => {
   const isBlockedByMe = currentConv?.blockedBy === currentUserId;
 
   const handleToggleBlock = async () => {
-    if (!activeConversationId) return;
+    if (!activeConversationId || !currentUserId) return;
     try {
       if (isBlockedByMe) {
         await chatService.toggleBlockConversation(activeConversationId, null);
@@ -240,7 +254,7 @@ export const ChatView: React.FC = () => {
   };
 
   const handleSendReport = async () => {
-    if (!activePartnerProfile) return;
+    if (!activePartnerProfile || !currentUserId) return;
     try {
       await chatService.submitReport({
         reporterId: currentUserId,
@@ -412,7 +426,7 @@ export const ChatView: React.FC = () => {
                   const partnerName = partnerDonor?.name || (language === 'bn' ? 'রক্তবন্ধু স্বেচ্ছাসেবী' : 'Blood Donor');
                   const partnerBlood = partnerDonor?.bloodGroup || '🩸';
                   const partnerDistrict = partnerDonor?.district || 'বাংলাদেশ';
-                  const unreadCount = conv.unreadCounts?.[currentUserId] || 0;
+                  const unreadCount = currentUserId ? (conv.unreadCounts?.[currentUserId] || 0) : 0;
                   const isSelected = activeConversationId === conv.id;
 
                   return (

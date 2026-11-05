@@ -34,7 +34,7 @@ service cloud.firestore {
 
     // 1. Users Collection (Profile for chat discovery & donor identity)
     match /users/{userId} {
-      allow get, list: if isSignedIn();
+      allow get, list: if true;
       allow create: if isOwner(userId) &&
         isValidId(userId) &&
         incoming().userId == request.auth.uid &&

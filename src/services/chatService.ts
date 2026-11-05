@@ -11,7 +11,7 @@ import {
   orderBy,
   limit,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { db, auth, handleFirestoreError, OperationType } from './firebase';
 import { ChatMessage, Conversation, ChatUser, ChatReportData } from '../types/chat';
 
 export const chatService = {
@@ -19,6 +19,9 @@ export const chatService = {
    * Sync or create user's public profile in Firestore
    */
   async syncUserProfile(user: ChatUser): Promise<void> {
+    if (!auth.currentUser || auth.currentUser.uid !== user.userId) {
+      return;
+    }
     const path = `users/${user.userId}`;
     try {
       const userRef = doc(db, 'users', user.userId);
@@ -45,7 +48,7 @@ export const chatService = {
    * Update online presence
    */
   async updateOnlinePresence(userId: string, isOnline: boolean): Promise<void> {
-    if (!userId) return;
+    if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return;
     const path = `users/${userId}`;
     try {
       const userRef = doc(db, 'users', userId);
@@ -110,6 +113,10 @@ export const chatService = {
     userId: string,
     onUpdate: (conversations: Conversation[]) => void
   ): () => void {
+    if (!auth.currentUser || auth.currentUser.uid !== userId) {
+      onUpdate([]);
+      return () => {};
+    }
     const path = 'conversations';
     try {
       const convQuery = query(
@@ -153,6 +160,10 @@ export const chatService = {
     conversationId: string,
     onUpdate: (messages: ChatMessage[]) => void
   ): () => void {
+    if (!auth.currentUser || !conversationId) {
+      onUpdate([]);
+      return () => {};
+    }
     const path = `conversations/${conversationId}/messages`;
     try {
       const msgsQuery = query(

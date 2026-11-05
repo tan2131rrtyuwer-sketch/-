@@ -18,7 +18,7 @@ import {
   ChevronDown,
   MessageSquare,
 } from 'lucide-react';
-import { toBengaliNumber } from '../utils/translations';
+import { toBengaliNumber, parseBloodGroupQuery } from '../utils/translations';
 
 export const Navbar: React.FC = () => {
   const {
@@ -61,8 +61,14 @@ export const Navbar: React.FC = () => {
 
   const handleQuickSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (headerSearchQuery.trim()) {
-      navigateToSearchWithFilters('', headerSearchQuery.trim());
+    const query = headerSearchQuery.trim();
+    if (query) {
+      const matchedBlood = parseBloodGroupQuery(query);
+      if (matchedBlood) {
+        navigateToSearchWithFilters(matchedBlood, '');
+      } else {
+        navigateToSearchWithFilters('', query);
+      }
       setHeaderSearchQuery('');
     } else {
       setActiveTab('search');
@@ -104,8 +110,8 @@ export const Navbar: React.FC = () => {
                   type="text"
                   value={headerSearchQuery}
                   onChange={e => setHeaderSearchQuery(e.target.value)}
-                  placeholder={language === 'bn' ? 'জেলা বা রক্তের গ্রুপ লিখুন...' : 'Search group or district...'}
-                  className="w-48 bg-transparent text-xs text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                  placeholder={language === 'bn' ? 'রক্তের গ্রুপ লিখুন (যেমন: A+, B+, O+)...' : 'Search blood group (e.g. A+, O+)...'}
+                  className="w-56 bg-transparent text-xs text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none"
                 />
               </div>
             </form>

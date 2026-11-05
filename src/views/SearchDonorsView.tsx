@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { BloodGroup, Donor } from '../types';
 import { BANGLADESH_DIVISIONS, ALL_DISTRICTS } from '../data/bangladeshLocations';
-import { toBengaliNumber, isEligibleToDonate, getBadgeDetails } from '../utils/translations';
+import { toBengaliNumber, isEligibleToDonate, getBadgeDetails, parseBloodGroupQuery } from '../utils/translations';
 import {
   Search,
   MapPin,
@@ -22,6 +22,7 @@ import {
   Copy,
   MessageSquare,
   MoreVertical,
+  X,
 } from 'lucide-react';
 
 export const SearchDonorsView: React.FC = () => {
@@ -75,19 +76,49 @@ export const SearchDonorsView: React.FC = () => {
 
   // Filter & Sort Logic
   const filteredDonors = useMemo(() => {
+    const trimmedQuery = searchQuery.trim();
+    const matchedBloodInSearch = trimmedQuery ? parseBloodGroupQuery(trimmedQuery) : null;
+    const rawTrimUpper = trimmedQuery.toUpperCase();
+    const isLetterOnlyBlood = ['A', 'B', 'O', 'AB'].includes(rawTrimUpper);
+    const isBnLetterOnlyBlood = ['এ', 'বি', 'ও', 'এবি'].includes(trimmedQuery);
+
     return donors.filter(donor => {
-      // Blood group
-      if (selectedBloodGroup !== 'ALL' && donor.bloodGroup !== selectedBloodGroup) {
-        return false;
+      // 1. If user typed a specific blood group in the search box, match ONLY that blood group (no district requirement!)
+      if (matchedBloodInSearch) {
+        if (donor.bloodGroup !== matchedBloodInSearch) return false;
+      } else if (isLetterOnlyBlood) {
+        if (!donor.bloodGroup.startsWith(rawTrimUpper)) return false;
+      } else if (isBnLetterOnlyBlood) {
+        const bnMap: Record<string, string> = { 'এ': 'A', 'বি': 'B', 'ও': 'O', 'এবি': 'AB' };
+        if (!donor.bloodGroup.startsWith(bnMap[trimmedQuery])) return false;
+      } else {
+        // If not a pure blood group search, apply standard blood group selector
+        if (selectedBloodGroup !== 'ALL' && donor.bloodGroup !== selectedBloodGroup) {
+          return false;
+        }
+
+        // Apply District & Upazila filters
+        if (selectedDistrict && donor.district !== selectedDistrict) {
+          return false;
+        }
+        if (selectedUpazila && donor.upazila !== selectedUpazila) {
+          return false;
+        }
+
+        // Text query search on name, phone, district, etc.
+        if (trimmedQuery) {
+          const q = trimmedQuery.toLowerCase();
+          const matchesBlood = donor.bloodGroup.toLowerCase().includes(q);
+          const matchesName = donor.name.toLowerCase().includes(q);
+          const matchesPhone = donor.phone.includes(q);
+          const matchesDistrict = donor.district.toLowerCase().includes(q);
+          const matchesUpazila = donor.upazila.toLowerCase().includes(q);
+          if (!matchesBlood && !matchesName && !matchesPhone && !matchesDistrict && !matchesUpazila) {
+            return false;
+          }
+        }
       }
-      // District
-      if (selectedDistrict && donor.district !== selectedDistrict) {
-        return false;
-      }
-      // Upazila
-      if (selectedUpazila && donor.upazila !== selectedUpazila) {
-        return false;
-      }
+
       // Availability toggle
       if (onlyAvailable && !donor.isAvailable) {
         return false;
@@ -97,17 +128,7 @@ export const SearchDonorsView: React.FC = () => {
         const eligibility = isEligibleToDonate(donor.lastDonationDate);
         if (!eligibility.eligible) return false;
       }
-      // Text Search
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const matchesName = donor.name.toLowerCase().includes(q);
-        const matchesPhone = donor.phone.includes(q);
-        const matchesDistrict = donor.district.toLowerCase().includes(q);
-        const matchesUpazila = donor.upazila.toLowerCase().includes(q);
-        if (!matchesName && !matchesPhone && !matchesDistrict && !matchesUpazila) {
-          return false;
-        }
-      }
+
       return true;
     }).sort((a, b) => {
       if (sortBy === 'donations') return b.totalDonations - a.totalDonations;
@@ -238,12 +259,32 @@ export const SearchDonorsView: React.FC = () => {
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input
                 type="text"
-                placeholder={language === 'bn' ? 'ডোনারের নাম বা এলাকা খুঁজুন...' : 'Search by name or area...'}
+                placeholder={language === 'bn' ? 'রক্তের গ্রুপ লিখুন (যেমন: A+, B+, AB+, O+)...' : 'Enter blood group (e.g. A+, B+, O-)...'}
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-xs focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-xl border border-slate-300 pl-9 pr-8 py-2 text-xs focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white font-medium"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                  title="মুছে ফেলুন"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
+            {searchQuery.trim() && parseBloodGroupQuery(searchQuery.trim()) && (
+              <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-1 flex items-center gap-1">
+                <span>✓</span>
+                <span>
+                  {language === 'bn'
+                    ? `শুধু ${parseBloodGroupQuery(searchQuery.trim())} গ্রুপের সকল রক্তদাতা প্রদর্শিত হচ্ছে`
+                    : `Showing all ${parseBloodGroupQuery(searchQuery.trim())} donors`}
+                </span>
+              </p>
+            )}
           </div>
 
           {/* District Select */}
