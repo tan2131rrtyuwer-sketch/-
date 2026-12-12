@@ -37,11 +37,12 @@ export const ReportDonorModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-neutral-900 dark:border dark:border-neutral-800">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
+      <div className="relative w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[90dvh] overflow-y-auto shadow-2xl dark:bg-neutral-900 dark:border dark:border-neutral-800">
         <button
           onClick={() => setReportModalDonor(null)}
-          className="absolute top-4 right-4 rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 transition-colors"
+          className="absolute top-3.5 right-3.5 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 transition-colors"
+          aria-label="Close"
         >
           <X className="h-5 w-5" />
         </button>
@@ -117,13 +118,13 @@ export const ReportDonorModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setReportModalDonor(null)}
-                className="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300"
+                className="min-h-[42px] rounded-xl border border-neutral-300 px-4 py-2 text-xs text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300"
               >
                 {language === 'bn' ? 'বাতিল' : 'Cancel'}
               </button>
               <button
                 type="submit"
-                className="flex items-center gap-1 rounded-lg bg-rose-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                className="min-h-[42px] flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
               >
                 <Flag className="h-3.5 w-3.5" />
                 <span>{language === 'bn' ? 'রিপোর্ট জমা দিন' : 'Submit Report'}</span>

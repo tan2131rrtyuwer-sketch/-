@@ -252,15 +252,16 @@ export const HospitalDirectoryView: React.FC = () => {
 
       {/* Add Blood Bank / Hospital Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-neutral-900 dark:border dark:border-neutral-800">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
+          <div className="relative w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[92dvh] overflow-y-auto shadow-2xl dark:bg-neutral-900 dark:border dark:border-neutral-800">
             <button
               onClick={() => setShowAddModal(false)}
-              className="absolute top-4 right-4 rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="absolute top-3.5 right-3.5 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              aria-label="Close"
             >
               <X className="h-5 w-5" />
             </button>
-            <h3 className="text-base font-bold text-neutral-900 dark:text-white mb-4">
+            <h3 className="text-base font-bold text-neutral-900 dark:text-white mb-4 pr-10">
               {language === 'bn' ? 'নতুন ব্লাড ব্যাংক / হাসপাতাল যুক্ত করুন' : 'Add Blood Bank or Hospital'}
             </h3>
             <form onSubmit={handleAddHospital} className="space-y-3 text-xs">
@@ -289,7 +290,7 @@ export const HospitalDirectoryView: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
                     {language === 'bn' ? 'ধরণ' : 'Type'}
@@ -334,7 +335,7 @@ export const HospitalDirectoryView: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
                     {language === 'bn' ? 'জরুরি নম্বর' : 'Emergency Contact'} *
@@ -388,14 +389,14 @@ export const HospitalDirectoryView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="rounded-lg border border-neutral-300 px-4 py-2 font-semibold text-neutral-700 dark:border-neutral-700 dark:text-neutral-300"
+                  className="min-h-[42px] rounded-xl border border-neutral-300 px-4 py-2 font-semibold text-neutral-700 dark:border-neutral-700 dark:text-neutral-300"
                 >
                   {language === 'bn' ? 'বাতিল' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-lg bg-rose-600 px-4 py-2 font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+                  className="min-h-[42px] rounded-xl bg-rose-600 px-4 py-2 font-bold text-white hover:bg-rose-700 disabled:opacity-50"
                 >
                   {isSubmitting ? 'সংরক্ষণ হচ্ছে...' : language === 'bn' ? 'যোগ করুন' : 'Add Entry'}
                 </button>

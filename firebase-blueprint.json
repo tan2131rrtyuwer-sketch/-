@@ -218,6 +218,66 @@
         "createdAt": { "type": "string", "maxLength": 60 }
       },
       "required": ["reporterId", "reportedUserId", "reason"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global website configuration, branding, announcements, maintenance mode, and feature toggles controlled by Admin",
+      "type": "object",
+      "properties": {
+        "siteNameBn": { "type": "string", "maxLength": 80 },
+        "siteNameEn": { "type": "string", "maxLength": 80 },
+        "taglineBn": { "type": "string", "maxLength": 150 },
+        "taglineEn": { "type": "string", "maxLength": 150 },
+        "heroBadgeBn": { "type": "string", "maxLength": 150 },
+        "heroTitleBn": { "type": "string", "maxLength": 200 },
+        "heroTitleEn": { "type": "string", "maxLength": 200 },
+        "heroSubtitleBn": { "type": "string", "maxLength": 500 },
+        "heroSubtitleEn": { "type": "string", "maxLength": 500 },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementTextBn": { "type": "string", "maxLength": 400 },
+        "announcementTextEn": { "type": "string", "maxLength": 400 },
+        "announcementType": { "type": "string", "enum": ["info", "warning", "urgent"], "maxLength": 20 },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessageBn": { "type": "string", "maxLength": 500 },
+        "features": { "type": "object" },
+        "footerAboutBn": { "type": "string", "maxLength": 500 },
+        "footerAboutEn": { "type": "string", "maxLength": 500 },
+        "footerEthicsBn": { "type": "string", "maxLength": 500 },
+        "footerEthicsEn": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "maxLength": 60 },
+        "updatedBy": { "type": "string", "maxLength": 150 }
+      },
+      "required": [
+        "siteNameBn",
+        "siteNameEn",
+        "taglineBn",
+        "taglineEn",
+        "heroBadgeBn",
+        "heroTitleBn",
+        "heroSubtitleBn",
+        "announcementEnabled",
+        "announcementTextBn",
+        "announcementType",
+        "maintenanceMode",
+        "maintenanceMessageBn",
+        "features",
+        "footerAboutBn",
+        "footerEthicsBn",
+        "updatedAt"
+      ]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Delegated co-admin account allowlist managed by the super admin",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 150 },
+        "name": { "type": "string", "maxLength": 100 },
+        "addedBy": { "type": "string", "maxLength": 150 },
+        "createdAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["uid", "email", "name", "addedBy", "createdAt"]
     }
   },
   "firestore": {
@@ -260,6 +320,14 @@
     "/reports/{reportId}": {
       "schema": "ChatReport",
       "description": "Reports filed by users"
+    },
+    "/site_settings/{settingId}": {
+      "schema": "SiteSettings",
+      "description": "Global site configuration document managed by admins"
+    },
+    "/admins/{adminUid}": {
+      "schema": "AdminEntry",
+      "description": "Delegated admin access allowlist managed by super admin"
     }
   }
 }

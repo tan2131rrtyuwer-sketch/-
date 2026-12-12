@@ -146,14 +146,14 @@ export const EmergencyRequestsView: React.FC = () => {
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-3">
         {/* Blood Group Chips */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-bold text-slate-700 dark:text-slate-300 mr-2">
+          <span className="text-xs font-bold text-slate-700 dark:text-slate-300 mr-1">
             {language === 'bn' ? 'গ্রুপ:' : 'Group:'}
           </span>
           {bloodGroups.map(bg => (
             <button
               key={bg}
               onClick={() => setFilterGroup(bg)}
-              className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all ${
+              className={`min-h-[38px] px-3 py-1.5 text-xs font-bold whitespace-nowrap rounded-xl transition-all ${
                 filterGroup === bg
                   ? 'bg-rose-600 text-white shadow-xs ring-2 ring-rose-600/30'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -170,7 +170,7 @@ export const EmergencyRequestsView: React.FC = () => {
             <select
               value={filterDistrict}
               onChange={e => setFilterDistrict(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full min-h-[42px] rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
               <option value="">{language === 'bn' ? 'সকল জেলা (সমগ্র বাংলাদেশ)' : 'All Districts'}</option>
               {ALL_DISTRICTS.map(d => (
@@ -181,10 +181,10 @@ export const EmergencyRequestsView: React.FC = () => {
             </select>
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs">
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs w-full sm:w-auto overflow-x-auto no-scrollbar">
             <button
               onClick={() => setFilterStatus('open')}
-              className={`px-3 py-1.5 font-bold rounded-lg transition-colors ${
+              className={`flex-1 sm:flex-initial min-h-[38px] px-3 py-1.5 font-bold whitespace-nowrap rounded-lg transition-colors ${
                 filterStatus === 'open'
                   ? 'bg-white text-rose-600 shadow-xs dark:bg-slate-900 dark:text-rose-400'
                   : 'text-slate-500 dark:text-slate-400'
@@ -194,7 +194,7 @@ export const EmergencyRequestsView: React.FC = () => {
             </button>
             <button
               onClick={() => setFilterStatus('fulfilled')}
-              className={`px-3 py-1.5 font-bold rounded-lg transition-colors ${
+              className={`flex-1 sm:flex-initial min-h-[38px] px-3 py-1.5 font-bold whitespace-nowrap rounded-lg transition-colors ${
                 filterStatus === 'fulfilled'
                   ? 'bg-white text-emerald-600 shadow-xs dark:bg-slate-900 dark:text-emerald-400'
                   : 'text-slate-500 dark:text-slate-400'
@@ -204,7 +204,7 @@ export const EmergencyRequestsView: React.FC = () => {
             </button>
             <button
               onClick={() => setFilterStatus('all')}
-              className={`px-3 py-1.5 font-bold rounded-lg transition-colors ${
+              className={`min-h-[38px] px-3 py-1.5 font-bold whitespace-nowrap rounded-lg transition-colors ${
                 filterStatus === 'all'
                   ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
                   : 'text-slate-500 dark:text-slate-400'
@@ -345,41 +345,41 @@ export const EmergencyRequestsView: React.FC = () => {
 
                 {/* Primary Action Row: Direct Call, WhatsApp, SMS, Share */}
                 <div className="p-3 sm:p-4 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     {/* Direct Phone Dial */}
                     <a
                       href={`tel:${req.contactPhone}`}
-                      className="flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-bold text-white shadow-xs active:scale-95 transition-all"
+                      className="min-h-[42px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-bold text-white whitespace-nowrap shadow-xs active:scale-95 transition-all"
                     >
-                      <Phone className="h-3.5 w-3.5" />
+                      <Phone className="h-3.5 w-3.5 shrink-0" />
                       <span>সরাসরি কল: {req.contactPhone}</span>
                     </a>
 
                     {/* WhatsApp Direct */}
                     <button
                       onClick={() => handleWhatsAppShare(req)}
-                      className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs active:scale-95 transition-all"
+                      className="min-h-[42px] flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shadow-xs active:scale-95 transition-all"
                     >
-                      <MessageCircle className="h-3.5 w-3.5" />
+                      <MessageCircle className="h-3.5 w-3.5 shrink-0" />
                       <span>হোয়াটসঅ্যাপ</span>
                     </button>
 
                     {/* SMS */}
                     <a
                       href={getSmsLink(req)}
-                      className="flex items-center gap-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 px-3.5 py-2 text-xs font-bold text-slate-800 dark:text-slate-200 transition-all"
+                      className="min-h-[42px] flex items-center justify-center gap-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 px-3.5 py-2 text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap transition-all"
                     >
-                      <MessageSquare className="h-3.5 w-3.5" />
+                      <MessageSquare className="h-3.5 w-3.5 shrink-0" />
                       <span>এসএমএস</span>
                     </a>
 
                     {/* Share / Copy Details */}
                     <button
                       onClick={() => handleCopyRequest(req)}
-                      className="flex items-center gap-1.5 rounded-xl border border-slate-300 hover:bg-white dark:border-slate-600 dark:hover:bg-slate-800 px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 transition-all"
+                      className="min-h-[42px] flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 hover:bg-white dark:border-slate-600 dark:hover:bg-slate-800 px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap transition-all"
                       title="তথ্য কপি ও শেয়ার করুন"
                     >
-                      <Share2 className="h-3.5 w-3.5" />
+                      <Share2 className="h-3.5 w-3.5 shrink-0" />
                       <span>কপি ও শেয়ার</span>
                     </button>
                   </div>
@@ -387,7 +387,7 @@ export const EmergencyRequestsView: React.FC = () => {
                   {/* Comment / Coordination Toggle */}
                   <button
                     onClick={() => handleToggleComments(req.id)}
-                    className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1"
+                    className="min-h-[40px] text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 px-1"
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
                     <span>

@@ -120,3 +120,45 @@ export interface ReportItem {
   createdAt: string;
   status: 'pending' | 'resolved' | 'dismissed';
 }
+
+export interface SiteFeatureFlags {
+  registration: boolean;
+  requests: boolean;
+  chat: boolean;
+  hospitals: boolean;
+  stories: boolean;
+}
+
+export interface SiteSettings {
+  siteNameBn: string;
+  siteNameEn: string;
+  taglineBn: string;
+  taglineEn: string;
+  heroBadgeBn: string;
+  heroTitleBn: string;
+  heroTitleEn: string;
+  heroSubtitleBn: string;
+  heroSubtitleEn: string;
+  announcementEnabled: boolean;
+  announcementTextBn: string;
+  announcementTextEn: string;
+  announcementType: 'info' | 'warning' | 'urgent';
+  maintenanceMode: boolean;
+  maintenanceMessageBn: string;
+  features: SiteFeatureFlags;
+  footerAboutBn: string;
+  footerAboutEn: string;
+  footerEthicsBn: string;
+  footerEthicsEn: string;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface AdminEntry {
+  uid: string;
+  email: string;
+  name: string;
+  addedBy: string;
+  createdAt: string;
+}
+

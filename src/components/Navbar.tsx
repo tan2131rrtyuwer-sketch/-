@@ -17,6 +17,9 @@ import {
   Bell,
   ChevronDown,
   MessageSquare,
+  Menu,
+  Globe,
+  X,
 } from 'lucide-react';
 import { toBengaliNumber, parseBloodGroupQuery } from '../utils/translations';
 
@@ -40,22 +43,36 @@ export const Navbar: React.FC = () => {
     setPostRequestModalOpen,
     navigateToSearchWithFilters,
     totalChatUnreadCount,
+    isMobileChatOpen,
+    siteSettings,
   } = useApp();
 
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [headerSearchQuery, setHeaderSearchQuery] = useState('');
 
   const unreadNotifs = notifications.filter(n => !n.read).length;
 
+  const features = siteSettings.features;
   const navItems = [
-    { id: 'home', labelBn: 'হোম', labelEn: 'Home', Icon: Home },
-    { id: 'search', labelBn: 'রক্তদাতা', labelEn: 'Donors', Icon: Users },
-    { id: 'requests', labelBn: 'জরুরি অনুরোধ', labelEn: 'Requests', Icon: AlertCircle, badge: true },
-    { id: 'chat', labelBn: 'চ্যাট', labelEn: 'Chat', Icon: MessageSquare, isChat: true },
-    { id: 'hospitals', labelBn: 'ব্লাড ব্যাংক', labelEn: 'Blood Banks', Icon: Building2 },
-    { id: 'stories', labelBn: 'অনুপ্রেরণা', labelEn: 'Stories', Icon: Heart },
-  ];
+    { id: 'home', labelBn: 'হোম', labelEn: 'Home', Icon: Home, visible: true },
+    { id: 'search', labelBn: 'রক্তদাতা', labelEn: 'Donors', Icon: Users, visible: true },
+    { id: 'requests', labelBn: 'জরুরি অনুরোধ', labelEn: 'Requests', Icon: AlertCircle, badge: true, visible: isAdmin || features.requests },
+    { id: 'chat', labelBn: 'চ্যাট', labelEn: 'Chat', Icon: MessageSquare, isChat: true, visible: isAdmin || features.chat },
+    { id: 'hospitals', labelBn: 'ব্লাড ব্যাংক', labelEn: 'Blood Banks', Icon: Building2, visible: isAdmin || features.hospitals },
+    { id: 'stories', labelBn: 'অনুপ্রেরণা', labelEn: 'Stories', Icon: Heart, visible: isAdmin || features.stories },
+  ].filter(item => item.visible);
+
+  const mobilePrimaryTabs = [
+    { id: 'home', labelBn: 'হোম', labelEn: 'Home', Icon: Home, visible: true },
+    { id: 'search', labelBn: 'রক্তদাতা', labelEn: 'Donors', Icon: Users, visible: true },
+    { id: 'requests', labelBn: 'অনুরোধ', labelEn: 'Requests', Icon: AlertCircle, badge: true, visible: isAdmin || features.requests },
+    { id: 'chat', labelBn: 'চ্যাট', labelEn: 'Chat', Icon: MessageSquare, isChat: true, visible: isAdmin || features.chat },
+  ].filter(item => item.visible);
+
+  const isSecondaryTabActive = ['hospitals', 'stories', 'dashboard', 'admin'].includes(activeTab);
+  const hideMobileBottomNav = activeTab === 'chat' && isMobileChatOpen;
 
   const handleQuickSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,34 +90,50 @@ export const Navbar: React.FC = () => {
     }
   };
 
+  const handleNavigate = (tabId: string) => {
+    setActiveTab(tabId);
+    setMobileMoreOpen(false);
+    setUserDropdownOpen(false);
+    setNotifDropdownOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <>
+      {/* Click-outside overlay for header dropdowns */}
+      {(notifDropdownOpen || userDropdownOpen) && (
+        <div
+          className="fixed inset-0 z-30"
+          onClick={() => {
+            setNotifDropdownOpen(false);
+            setUserDropdownOpen(false);
+          }}
+        />
+      )}
+
       <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 transition-colors shadow-xs">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-3 sm:px-6">
+        <div className="mx-auto flex h-14 md:h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
           {/* Brand & Search */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0 shrink-0">
             <button
-              onClick={() => {
-                setActiveTab('home');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="group flex items-center gap-2.5 text-left focus:outline-none"
+              onClick={() => handleNavigate('home')}
+              className="group flex items-center gap-2 text-left focus:outline-none whitespace-nowrap"
               title="রক্তবন্ধু হোম"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-rose-600 to-red-600 text-white shadow-md shadow-rose-600/20 group-hover:scale-105 transition-transform">
-                <Droplet className="h-5 w-5 fill-white stroke-white" />
+              <div className="flex h-9 w-9 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-xl md:rounded-2xl bg-gradient-to-tr from-rose-600 to-red-600 text-white shadow-md shadow-rose-600/20 group-hover:scale-105 transition-transform">
+                <Droplet className="h-4 w-4 md:h-5 md:w-5 fill-white stroke-white" />
               </div>
-              <div>
-                <span className="text-xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-1">
-                  {language === 'bn' ? 'রক্তবন্ধু' : 'RoktoBondhu'}
+              <div className="min-w-0">
+                <span className="text-lg md:text-xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-1 whitespace-nowrap">
+                  {language === 'bn' ? siteSettings.siteNameBn : siteSettings.siteNameEn}
                 </span>
-                <p className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 leading-none hidden sm:block">
-                  {language === 'bn' ? 'স্বেচ্ছায় রক্তদান নেটওয়ার্ক' : 'Bangladesh Blood Network'}
+                <p className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 leading-none hidden sm:block whitespace-nowrap">
+                  {language === 'bn' ? siteSettings.taglineBn : siteSettings.taglineEn}
                 </p>
               </div>
             </button>
 
-            {/* Quick Search */}
+            {/* Quick Search (Desktop) */}
             <form onSubmit={handleQuickSearch} className="relative hidden lg:block ml-2">
               <div className="flex items-center rounded-full bg-slate-100 dark:bg-slate-800/80 px-3.5 py-1.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-rose-500 border border-slate-200/60 dark:border-slate-700/60 transition-all">
                 <Search className="h-3.5 w-3.5 text-slate-400 mr-2 shrink-0" />
@@ -123,17 +156,14 @@ export const Navbar: React.FC = () => {
               return (
                 <button
                   key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className={`relative flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                  onClick={() => handleNavigate(item.id)}
+                  className={`relative flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                     isActive
                       ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800'
                   }`}
                 >
-                  <IconComponent className={`h-4 w-4 ${isActive ? 'text-rose-600 dark:text-rose-400' : ''}`} />
+                  <IconComponent className={`h-4 w-4 shrink-0 ${isActive ? 'text-rose-600 dark:text-rose-400' : ''}`} />
                   <span>{language === 'bn' ? item.labelBn : item.labelEn}</span>
                   {item.badge && (
                     <span className="flex h-2 w-2 rounded-full bg-rose-600 animate-ping" />
@@ -148,24 +178,45 @@ export const Navbar: React.FC = () => {
             })}
           </nav>
 
-          {/* Actions: Request Button, Theme Toggle, Language, User */}
-          <div className="flex items-center gap-2">
+          {/* Actions: Admin Shortcut, Request Button, Bell, Theme Toggle (Desktop), Language (Desktop), User */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {isAdmin && (
+              <button
+                onClick={() => handleNavigate('admin')}
+                className={`flex items-center gap-1.5 rounded-full px-3 min-h-[38px] text-xs font-bold whitespace-nowrap transition-all ${
+                  activeTab === 'admin'
+                    ? 'bg-amber-500 text-white shadow-md shadow-amber-500/25'
+                    : 'bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 dark:text-amber-300 border border-amber-300/60 dark:border-amber-800'
+                }`}
+                title={language === 'bn' ? 'অ্যাডমিন কন্ট্রোল প্যানেল' : 'Admin Control Panel'}
+              >
+                <Shield className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">{language === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Panel'}</span>
+              </button>
+            )}
+
             {/* Post Emergency Request Button */}
-            <button
-              onClick={() => setPostRequestModalOpen(true)}
-              className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white px-3 sm:px-4 py-2 text-xs font-bold shadow-md shadow-rose-600/25 active:scale-95 transition-all"
-            >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
-              <span className="hidden sm:inline">{language === 'bn' ? 'জরুরি রক্তের অনুরোধ' : 'Request Blood'}</span>
-              <span className="sm:hidden">{language === 'bn' ? 'অনুরোধ' : 'Request'}</span>
-            </button>
+            {(isAdmin || features.requests) && (
+              <button
+                onClick={() => setPostRequestModalOpen(true)}
+                className="flex items-center gap-1 rounded-full bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white px-3 sm:px-4 min-h-[38px] text-xs font-bold whitespace-nowrap shadow-md shadow-rose-600/25 active:scale-95 transition-all"
+              >
+                <Plus className="h-4 w-4 stroke-[2.5] shrink-0" />
+                <span className="hidden sm:inline">{language === 'bn' ? 'জরুরি রক্তের অনুরোধ' : 'Request Blood'}</span>
+                <span className="sm:hidden">{language === 'bn' ? 'অনুরোধ' : 'Request'}</span>
+              </button>
+            )}
 
             {/* Notifications Bell */}
             <div className="relative">
               <button
-                onClick={() => setNotifDropdownOpen(!notifDropdownOpen)}
-                className="relative flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+                onClick={() => {
+                  setUserDropdownOpen(false);
+                  setNotifDropdownOpen(!notifDropdownOpen);
+                }}
+                className="relative flex h-10 w-10 md:h-9 md:w-9 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
                 title="নোটিফিকেশন"
+                aria-label="Notifications"
               >
                 <Bell className="h-4 w-4" />
                 {unreadNotifs > 0 && (
@@ -176,7 +227,7 @@ export const Navbar: React.FC = () => {
               </button>
 
               {notifDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-slate-800 dark:bg-slate-900 z-50">
+                <div className="fixed sm:absolute right-2 sm:right-0 top-15 sm:top-auto sm:mt-2 w-[calc(100vw-1rem)] sm:w-80 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-slate-800 dark:bg-slate-900 z-50">
                   <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-3 py-2">
                     <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                       <Bell className="h-3.5 w-3.5 text-rose-600" />
@@ -185,7 +236,7 @@ export const Navbar: React.FC = () => {
                     {notifications.length > 0 && (
                       <button
                         onClick={clearNotifications}
-                        className="text-[11px] text-slate-500 hover:text-rose-600 dark:text-slate-400 transition-colors"
+                        className="text-xs font-medium text-slate-500 hover:text-rose-600 dark:text-slate-400 transition-colors py-1 px-2"
                       >
                         {language === 'bn' ? 'সব মুছুন' : 'Clear all'}
                       </button>
@@ -201,7 +252,7 @@ export const Navbar: React.FC = () => {
                         <div
                           key={n.id}
                           onClick={() => markNotificationRead(n.id)}
-                          className={`p-2.5 text-xs transition-colors cursor-pointer rounded-xl ${
+                          className={`p-3 text-xs transition-colors cursor-pointer rounded-xl ${
                             !n.read ? 'bg-rose-50/70 dark:bg-rose-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
                           }`}
                         >
@@ -218,10 +269,10 @@ export const Navbar: React.FC = () => {
               )}
             </div>
 
-            {/* Dark Mode Toggle */}
+            {/* Dark Mode Toggle (Desktop bar; on mobile accessible via Bottom Sheet "আরও") */}
             <button
               onClick={toggleDarkMode}
-              className={`flex h-9 w-9 items-center justify-center rounded-full transition-all ${
+              className={`hidden md:flex h-9 w-9 items-center justify-center rounded-full transition-all ${
                 darkMode
                   ? 'bg-slate-800 hover:bg-slate-700 text-amber-400 border border-amber-400/30'
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300/40'
@@ -240,10 +291,10 @@ export const Navbar: React.FC = () => {
               {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
-            {/* Language Switch */}
+            {/* Language Switch (Desktop bar; on mobile accessible via Bottom Sheet "আরও") */}
             <button
               onClick={() => setLanguage(language === 'bn' ? 'en' : 'bn')}
-              className="flex h-9 px-2.5 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 transition-colors border border-slate-200 dark:border-slate-700"
+              className="hidden md:flex h-9 px-2.5 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 transition-colors border border-slate-200 dark:border-slate-700 whitespace-nowrap"
               title="ভাষা পরিবর্তন"
             >
               {language === 'bn' ? 'English' : 'বাংলা'}
@@ -253,17 +304,21 @@ export const Navbar: React.FC = () => {
             {currentUser || firebaseUser ? (
               <div className="relative">
                 <button
-                  onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-1.5 rounded-full p-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  onClick={() => {
+                    setNotifDropdownOpen(false);
+                    setUserDropdownOpen(!userDropdownOpen);
+                  }}
+                  className="flex items-center gap-1 rounded-full p-1 min-h-[40px] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  aria-label="User Menu"
                 >
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-600 text-white font-black text-xs shadow-xs">
                     {currentUser ? currentUser.bloodGroup : (firebaseUser?.displayName?.[0]?.toUpperCase() || 'U')}
                   </div>
-                  <ChevronDown className="h-3 w-3 text-slate-500" />
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-500 hidden sm:block" />
                 </button>
 
                 {userDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-slate-800 dark:bg-slate-900 z-50">
+                  <div className="fixed sm:absolute right-2 sm:right-0 top-15 sm:top-auto sm:mt-2 w-[calc(100vw-1rem)] max-w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-slate-800 dark:bg-slate-900 z-50">
                     <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
                       <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                         {currentUser?.name || firebaseUser?.displayName || 'রক্তবন্ধু ব্যবহারকারী'}
@@ -282,33 +337,27 @@ export const Navbar: React.FC = () => {
                             setAuthModalTab('register');
                             setAuthModalOpen(true);
                           }}
-                          className="mt-1.5 text-[11px] font-bold text-rose-600 hover:underline"
+                          className="mt-1.5 text-xs font-bold text-rose-600 hover:underline py-1"
                         >
                           {language === 'bn' ? '+ ডোনার প্রোফাইল সম্পূর্ণ করুন' : '+ Complete Donor Profile'}
                         </button>
                       )}
                     </div>
-                    <div className="py-1">
+                    <div className="py-1 space-y-0.5">
                       <button
-                        onClick={() => {
-                          setActiveTab('dashboard');
-                          setUserDropdownOpen(false);
-                        }}
-                        className="w-full text-left px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl flex items-center gap-2"
+                        onClick={() => handleNavigate('dashboard')}
+                        className="w-full text-left px-3 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl flex items-center gap-2"
                       >
-                        <User className="h-3.5 w-3.5 text-slate-500" />
+                        <User className="h-4 w-4 text-slate-500" />
                         <span>{language === 'bn' ? 'আমার প্রোফাইল ও ড্যাশবোর্ড' : 'My Dashboard'}</span>
                       </button>
 
                       {isAdmin && (
                         <button
-                          onClick={() => {
-                            setActiveTab('admin');
-                            setUserDropdownOpen(false);
-                          }}
-                          className="w-full text-left px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 rounded-xl flex items-center gap-2"
+                          onClick={() => handleNavigate('admin')}
+                          className="w-full text-left px-3 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 rounded-xl flex items-center gap-2"
                         >
-                          <Shield className="h-3.5 w-3.5 text-amber-500" />
+                          <Shield className="h-4 w-4 text-amber-500" />
                           <span>{language === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Console'}</span>
                         </button>
                       )}
@@ -318,9 +367,9 @@ export const Navbar: React.FC = () => {
                           logoutUser();
                           setUserDropdownOpen(false);
                         }}
-                        className="w-full text-left px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl flex items-center gap-2"
+                        className="w-full text-left px-3 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl flex items-center gap-2"
                       >
-                        <LogOut className="h-3.5 w-3.5" />
+                        <LogOut className="h-4 w-4" />
                         <span>{language === 'bn' ? 'লগআউট' : 'Sign Out'}</span>
                       </button>
                     </div>
@@ -333,7 +382,7 @@ export const Navbar: React.FC = () => {
                   setAuthModalTab('login');
                   setAuthModalOpen(true);
                 }}
-                className="rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-3.5 py-2 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 shadow-xs transition-colors flex items-center gap-1"
+                className="rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-3.5 min-h-[38px] text-xs font-bold whitespace-nowrap hover:bg-slate-800 dark:hover:bg-slate-100 shadow-xs transition-colors flex items-center gap-1"
               >
                 <span>{language === 'bn' ? 'লগইন' : 'Log In'}</span>
               </button>
@@ -342,43 +391,168 @@ export const Navbar: React.FC = () => {
         </div>
       </header>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center justify-around h-16 px-2 shadow-lg">
-        {navItems.map(item => {
-          const isActive = activeTab === item.id;
-          const IconComponent = item.Icon;
-          return (
-            <button
-              key={item.id}
-              onClick={() => {
-                setActiveTab(item.id);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className={`relative flex flex-col items-center justify-center flex-1 h-full transition-all ${
-                isActive ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              <div className="relative">
-                <IconComponent className="h-5 w-5" />
-                {item.badge && (
-                  <span className="absolute -top-1 -right-1 flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-600"></span>
-                  </span>
-                )}
-                {item.isChat && totalChatUnreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-600 text-[9px] font-bold text-white shadow-2xs">
-                    {toBengaliNumber(totalChatUnreadCount)}
-                  </span>
-                )}
-              </div>
-              <span className={`text-[10px] mt-1 ${isActive ? 'font-black text-rose-600 dark:text-rose-400' : 'font-medium'}`}>
-                {language === 'bn' ? item.labelBn : item.labelEn}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Mobile Bottom Navigation Bar (hidden inside active mobile chat) */}
+      {!hideMobileBottomNav && (
+        <nav
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid items-center min-h-[60px] pb-[env(safe-area-inset-bottom)] px-1 shadow-lg"
+          style={{ gridTemplateColumns: `repeat(${mobilePrimaryTabs.length + 1}, minmax(0, 1fr))` }}
+        >
+          {mobilePrimaryTabs.map(item => {
+            const isActive = activeTab === item.id;
+            const IconComponent = item.Icon;
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleNavigate(item.id)}
+                className={`relative flex flex-col items-center justify-center py-2 min-h-[56px] transition-all ${
+                  isActive ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <div className="relative">
+                  <IconComponent className="h-5 w-5" />
+                  {item.badge && (
+                    <span className="absolute -top-1 -right-1 flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-600"></span>
+                    </span>
+                  )}
+                  {item.isChat && totalChatUnreadCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-600 text-[9px] font-bold text-white shadow-2xs">
+                      {toBengaliNumber(totalChatUnreadCount)}
+                    </span>
+                  )}
+                </div>
+                <span className={`text-[10px] mt-1 leading-none whitespace-nowrap ${isActive ? 'font-black text-rose-600 dark:text-rose-400' : 'font-medium'}`}>
+                  {language === 'bn' ? item.labelBn : item.labelEn}
+                </span>
+              </button>
+            );
+          })}
+
+          {/* More Menu Trigger */}
+          <button
+            onClick={() => setMobileMoreOpen(true)}
+            className={`relative flex flex-col items-center justify-center py-2 min-h-[56px] transition-all ${
+              isSecondaryTabActive || mobileMoreOpen
+                ? 'text-rose-600 dark:text-rose-400 font-bold'
+                : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            <Menu className="h-5 w-5" />
+            <span className={`text-[10px] mt-1 leading-none whitespace-nowrap ${isSecondaryTabActive || mobileMoreOpen ? 'font-black text-rose-600 dark:text-rose-400' : 'font-medium'}`}>
+              {language === 'bn' ? 'মেনু' : 'Menu'}
+            </span>
+          </button>
+        </nav>
+      )}
+
+      {/* Mobile "More" Bottom Sheet Drawer */}
+      {mobileMoreOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-xs"
+          onClick={() => setMobileMoreOpen(false)}
+        >
+          <div
+            className="w-full rounded-t-3xl bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[85dvh] overflow-y-auto space-y-4 shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto" />
+
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-slate-900 dark:text-white">
+                {language === 'bn' ? 'সব অপশন ও সেটিংস' : 'Menu & Settings'}
+              </h3>
+              <button
+                onClick={() => setMobileMoreOpen(false)}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                aria-label="Close Menu"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2">
+              <button
+                onClick={() => handleNavigate('dashboard')}
+                className={`w-full min-h-[48px] px-4 rounded-2xl flex items-center gap-3 text-sm font-bold transition-colors ${
+                  activeTab === 'dashboard'
+                    ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400'
+                    : 'bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-200'
+                }`}
+              >
+                <User className="h-5 w-5 text-rose-600" />
+                <span>{language === 'bn' ? 'আমার প্রোফাইল ও ড্যাশবোর্ড' : 'My Profile & Dashboard'}</span>
+              </button>
+
+              {(isAdmin || features.hospitals) && (
+                <button
+                  onClick={() => handleNavigate('hospitals')}
+                  className={`w-full min-h-[48px] px-4 rounded-2xl flex items-center gap-3 text-sm font-bold transition-colors ${
+                    activeTab === 'hospitals'
+                      ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400'
+                      : 'bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  <Building2 className="h-5 w-5 text-rose-600" />
+                  <span>{language === 'bn' ? 'ব্লাড ব্যাংক ও হাসপাতাল' : 'Blood Banks & Hospitals'}</span>
+                </button>
+              )}
+
+              {(isAdmin || features.stories) && (
+                <button
+                  onClick={() => handleNavigate('stories')}
+                  className={`w-full min-h-[48px] px-4 rounded-2xl flex items-center gap-3 text-sm font-bold transition-colors ${
+                    activeTab === 'stories'
+                      ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400'
+                      : 'bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  <Heart className="h-5 w-5 text-rose-600" />
+                  <span>{language === 'bn' ? 'মানবিক সফলতার গল্প' : 'Inspiring Stories'}</span>
+                </button>
+              )}
+
+              {isAdmin && (
+                <button
+                  onClick={() => handleNavigate('admin')}
+                  className={`w-full min-h-[48px] px-4 rounded-2xl flex items-center gap-3 text-sm font-bold transition-colors ${
+                    activeTab === 'admin'
+                      ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400'
+                      : 'bg-amber-50/70 dark:bg-amber-950/20 text-amber-800 dark:text-amber-300'
+                  }`}
+                >
+                  <Shield className="h-5 w-5 text-amber-600" />
+                  <span>{language === 'bn' ? 'অ্যাডমিন কন্ট্রোল প্যানেল' : 'Admin Console'}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Preferences row: Theme & Language */}
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                onClick={toggleDarkMode}
+                className="min-h-[48px] px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 flex items-center justify-center gap-2 text-xs font-bold"
+              >
+                {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-600" />}
+                <span>
+                  {darkMode
+                    ? language === 'bn' ? 'লাইট মোড' : 'Light Mode'
+                    : language === 'bn' ? 'ডার্ক মোড' : 'Dark Mode'}
+                </span>
+              </button>
+
+              <button
+                onClick={() => setLanguage(language === 'bn' ? 'en' : 'bn')}
+                className="min-h-[48px] px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 flex items-center justify-center gap-2 text-xs font-bold"
+              >
+                <Globe className="h-4 w-4 text-rose-600" />
+                <span>{language === 'bn' ? 'English' : 'বাংলা ভাষা'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };
+

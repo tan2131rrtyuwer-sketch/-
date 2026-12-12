@@ -9,18 +9,22 @@ import {
   ReportItem,
   BloodGroup,
   DonationRecord,
+  SiteSettings,
+  AdminEntry,
 } from '../types';
 import { ChatUser } from '../types/chat';
 import { safeStorage } from '../utils/storage';
 import { auth, googleProvider } from '../services/firebase';
 import {
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
   onAuthStateChanged,
   User as FirebaseUser,
 } from 'firebase/auth';
 import { chatService } from '../services/chatService';
-import { firestoreService } from '../services/firestoreService';
+import { firestoreService, DEFAULT_SITE_SETTINGS } from '../services/firestoreService';
 
 const ADMIN_EMAIL = 'tan2131rrtyuwer@gmail.com';
 const LOCAL_STORAGE_PREFIX = 'roktobondhu_';
@@ -43,6 +47,9 @@ interface AppContextType {
   authReady: boolean;
   isLoadingData: boolean;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
+  siteSettings: SiteSettings;
+  admins: AdminEntry[];
   language: 'bn' | 'en';
   darkMode: boolean;
   notifications: NotificationItem[];
@@ -78,6 +85,30 @@ interface AppContextType {
   markNotificationRead: (id: string) => void;
   clearNotifications: () => void;
   refreshData: () => Promise<void>;
+  // Complete Admin Control Actions
+  saveSiteSettings: (settings: SiteSettings) => Promise<boolean>;
+  adminGetDonorPrivateInfo: (uid: string) => Promise<{
+    phone?: string;
+    email?: string;
+    address?: string;
+    gender?: 'male' | 'female' | 'other';
+    age?: number;
+  } | null>;
+  adminUpdateDonor: (
+    uid: string,
+    updates: Partial<Donor>,
+    privateUpdates?: { phone?: string; email?: string; address?: string }
+  ) => Promise<boolean>;
+  adminDeleteDonor: (uid: string) => Promise<boolean>;
+  adminUpdateBloodRequest: (id: string, updates: Partial<BloodRequest>) => Promise<boolean>;
+  adminUpdateHospital: (id: string, updates: Partial<Hospital>) => Promise<boolean>;
+  adminDeleteHospital: (id: string) => Promise<boolean>;
+  adminUpdateStory: (id: string, updates: Partial<SuccessStory>) => Promise<boolean>;
+  adminDeleteStory: (id: string) => Promise<boolean>;
+  adminSetReportStatus: (id: string, status: 'pending' | 'resolved' | 'dismissed') => Promise<boolean>;
+  adminDeleteReport: (id: string) => Promise<boolean>;
+  addCoAdmin: (entry: Omit<AdminEntry, 'addedBy' | 'createdAt'>) => Promise<boolean>;
+  removeCoAdmin: (uid: string) => Promise<boolean>;
   // Modal states
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
@@ -103,6 +134,8 @@ interface AppContextType {
   setActiveChatPartner: (partner: ChatUser | null) => void;
   startChatWithDonor: (donor: Donor | ChatUser) => void;
   totalChatUnreadCount: number;
+  isMobileChatOpen: boolean;
+  setIsMobileChatOpen: (open: boolean) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -167,16 +200,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [stories, setStories] = useState<SuccessStory[]>([]);
   const [donationRecords, setDonationRecords] = useState<DonationRecord[]>([]);
   const [reports, setReports] = useState<ReportItem[]>([]);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [admins, setAdmins] = useState<AdminEntry[]>([]);
   const [isLoadingData, setIsLoadingData] = useState<boolean>(true);
 
   // 4. Auth State
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<Donor | null>(null);
+  const [isCoAdmin, setIsCoAdmin] = useState<boolean>(false);
 
-  const isAdmin = Boolean(
+  const isSuperAdmin = Boolean(
     firebaseUser?.emailVerified && firebaseUser?.email === ADMIN_EMAIL
   );
+  const isAdmin = isSuperAdmin || isCoAdmin;
 
   // 5. UI State
   const [activeTab, setActiveTab] = useState<string>('home');
@@ -206,31 +243,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     []
   );
 
-  // Guard admin route if user signs out or isn't admin
+  // Guard admin route and disabled feature tabs for non-admins
   useEffect(() => {
     if (activeTab === 'admin' && authReady && !isAdmin) {
       setActiveTab('home');
+      return;
     }
-  }, [activeTab, authReady, isAdmin]);
+    if (!isAdmin) {
+      if (activeTab === 'requests' && !siteSettings.features.requests) setActiveTab('home');
+      if (activeTab === 'chat' && !siteSettings.features.chat) setActiveTab('home');
+      if (activeTab === 'hospitals' && !siteSettings.features.hospitals) setActiveTab('home');
+      if (activeTab === 'stories' && !siteSettings.features.stories) setActiveTab('home');
+    }
+  }, [activeTab, authReady, isAdmin, siteSettings.features]);
 
-  // Fetch public data from Firestore
+  // Fetch public data + global site settings from Firestore
   const refreshData = useCallback(async () => {
     setIsLoadingData(true);
     try {
-      const [donorList, reqList, hospList, storyList] = await Promise.all([
+      const [donorList, reqList, hospList, storyList, remoteSettings] = await Promise.all([
         firestoreService.listDonors().catch(() => []),
         firestoreService.listBloodRequests().catch(() => []),
         firestoreService.listHospitals().catch(() => []),
         firestoreService.listStories().catch(() => []),
+        firestoreService.getSiteSettings().catch(() => null),
       ]);
-      setDonors(donorList.filter(d => !d.isBlocked));
+      setDonors(isAdmin ? donorList : donorList.filter(d => !d.isBlocked));
       setRequests(reqList);
       setHospitals(hospList);
       setStories(storyList);
+      if (remoteSettings) {
+        setSiteSettings({
+          ...DEFAULT_SITE_SETTINGS,
+          ...remoteSettings,
+          features: {
+            ...DEFAULT_SITE_SETTINGS.features,
+            ...(remoteSettings.features || {}),
+          },
+        });
+      }
     } finally {
       setIsLoadingData(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     refreshData();
@@ -242,12 +297,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setFirebaseUser(user);
       if (user) {
         try {
-          const [profile, donations] = await Promise.all([
+          const [profile, donations, coAdminFlag] = await Promise.all([
             firestoreService.getDonorProfile(user.uid).catch(() => null),
             firestoreService.listDonations(user.uid).catch(() => []),
+            firestoreService.isUserCoAdmin(user.uid).catch(() => false),
           ]);
           setCurrentUser(profile);
           setDonationRecords(donations);
+          setIsCoAdmin(coAdminFlag);
 
           if (profile) {
             chatService
@@ -266,36 +323,72 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } catch {
           setCurrentUser(null);
           setDonationRecords([]);
+          setIsCoAdmin(false);
         }
       } else {
         setCurrentUser(null);
         setDonationRecords([]);
         setReports([]);
+        setAdmins([]);
+        setIsCoAdmin(false);
       }
       setAuthReady(true);
     });
 
+    // Handle mobile redirect sign-in result if returning from Google OAuth redirect
+    getRedirectResult(auth)
+      .then(async res => {
+        if (res?.user) {
+          const existingProfile = await firestoreService.getDonorProfile(res.user.uid).catch(() => null);
+          if (existingProfile?.isBlocked) {
+            await signOut(auth);
+            setCurrentUser(null);
+            showToast(
+              language === 'bn' ? 'এই অ্যাকাউন্টটি সাময়িকভাবে স্থগিত করা হয়েছে।' : 'This account is suspended.',
+              'error'
+            );
+          } else if (existingProfile) {
+            showToast(
+              language === 'bn' ? `স্বাগতম, ${existingProfile.name}!` : `Welcome, ${existingProfile.name}!`
+            );
+          } else {
+            setAuthModalTab('register');
+            setAuthModalOpen(true);
+            showToast(
+              language === 'bn'
+                ? 'গুগল লগইন সম্পন্ন! এবার রক্তদাতা প্রোফাইল তথ্য পূরণ করুন।'
+                : 'Signed in! Complete your donor profile.'
+            );
+          }
+        }
+      })
+      .catch(() => {});
+
     return () => unsubscribe();
   }, []);
 
-  // Load admin-only data (reports + full donor list including blocked) when admin logs in
+  // Load admin-only data (reports, full donor registry, co-admins) when admin logs in
   useEffect(() => {
     if (!isAdmin) {
       setReports([]);
+      setAdmins([]);
       return;
     }
     Promise.all([
       firestoreService.listReports().catch(() => []),
       firestoreService.listDonors().catch(() => []),
-    ]).then(([repList, fullDonors]) => {
+      firestoreService.listAdmins().catch(() => []),
+    ]).then(([repList, fullDonors, adminList]) => {
       setReports(repList);
       if (fullDonors.length > 0) setDonors(fullDonors);
+      setAdmins(adminList);
     });
   }, [isAdmin]);
 
   // Real-time Chat State
   const [activeChatPartner, setActiveChatPartner] = useState<ChatUser | null>(null);
   const [totalChatUnreadCount, setTotalChatUnreadCount] = useState<number>(0);
+  const [isMobileChatOpen, setIsMobileChatOpen] = useState<boolean>(false);
 
   useEffect(() => {
     if (!firebaseUser?.uid) {
@@ -337,7 +430,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Real Google Authentication
+  // Real Google Authentication (supports mobile redirect fallback when not inside iframe)
   const loginWithGoogle = async (): Promise<'signed_in' | 'needs_profile' | 'error'> => {
     try {
       const res = await signInWithPopup(auth, googleProvider);
@@ -369,7 +462,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       return 'needs_profile';
     } catch (err: any) {
-      showToast(err?.message || 'গুগল লগইন ব্যর্থ হয়েছে', 'error');
+      const code = err?.code || '';
+      const isTopWindow = typeof window !== 'undefined' && window.self === window.top;
+      if (
+        isTopWindow &&
+        (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment')
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return 'signed_in';
+        } catch (redirectErr: any) {
+          showToast(redirectErr?.message || 'গুগল লগইন ব্যর্থ হয়েছে', 'error');
+          return 'error';
+        }
+      }
+      if (code === 'auth/popup-blocked') {
+        showToast(
+          language === 'bn'
+            ? 'ব্রাউজারের পপ-আপ ব্লক করা রয়েছে। অনুগ্রহ করে পপ-আপ অনুমতি দিন অথবা Chrome/Safari-তে খুলুন।'
+            : 'Popup blocked by browser. Please allow popups or open in Chrome/Safari.',
+          'error'
+        );
+      } else {
+        showToast(err?.message || 'গুগল লগইন ব্যর্থ হয়েছে', 'error');
+      }
       return 'error';
     }
   };
@@ -665,6 +781,202 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // ---------------- COMPLETE ADMIN CONTROL METHODS ----------------
+  const saveSiteSettings = async (settings: SiteSettings): Promise<boolean> => {
+    if (!isAdmin) return false;
+    try {
+      const saved = await firestoreService.saveSiteSettings(settings);
+      setSiteSettings(saved);
+      showToast(language === 'bn' ? 'ওয়েবসাইটের সেটিংস সফলভাবে সংরক্ষিত হয়েছে!' : 'Site settings saved!');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'সেটিংস সংরক্ষণ করা যায়নি।' : 'Failed to save site settings.', 'error');
+      return false;
+    }
+  };
+
+  const adminGetDonorPrivateInfo = async (uid: string) => {
+    if (!isAdmin) return null;
+    try {
+      return await firestoreService.adminGetDonorPrivateInfo(uid);
+    } catch {
+      return null;
+    }
+  };
+
+  const adminUpdateDonor = async (
+    uid: string,
+    updates: Partial<Donor>,
+    privateUpdates?: { phone?: string; email?: string; address?: string }
+  ): Promise<boolean> => {
+    if (!isAdmin) return false;
+    try {
+      await firestoreService.adminUpdateDonor(uid, updates, privateUpdates);
+      setDonors(prev =>
+        prev.map(d =>
+          d.id === uid
+            ? {
+                ...d,
+                ...updates,
+                ...(privateUpdates?.phone !== undefined ? { phone: privateUpdates.phone } : {}),
+                ...(privateUpdates?.email !== undefined ? { email: privateUpdates.email } : {}),
+                ...(privateUpdates?.address !== undefined ? { address: privateUpdates.address } : {}),
+              }
+            : d
+        )
+      );
+      if (currentUser?.id === uid) {
+        setCurrentUser(prev => (prev ? { ...prev, ...updates } : prev));
+      }
+      showToast(language === 'bn' ? 'রক্তদাতার তথ্য আপডেট হয়েছে।' : 'Donor updated.');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'রক্তদাতার তথ্য আপডেট করা যায়নি।' : 'Failed to update donor.', 'error');
+      return false;
+    }
+  };
+
+  const adminDeleteDonor = async (uid: string): Promise<boolean> => {
+    if (!isAdmin) return false;
+    try {
+      await firestoreService.adminDeleteDonor(uid);
+      setDonors(prev => prev.filter(d => d.id !== uid));
+      showToast(language === 'bn' ? 'রক্তদাতার প্রোফাইল মুছে ফেলা হয়েছে।' : 'Donor profile deleted.');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'প্রোফাইল মুছে ফেলা যায়নি।' : 'Failed to delete donor.', 'error');
+      return false;
+    }
+  };
+
+  const adminUpdateBloodRequest = async (id: string, updates: Partial<BloodRequest>): Promise<boolean> => {
+    if (!isAdmin) return false;
+    try {
+      await firestoreService.adminUpdateBloodRequest(id, updates);
+      setRequests(prev => prev.map(r => (r.id === id ? { ...r, ...updates } : r)));
+      showToast(language === 'bn' ? 'রক্তের অনুরোধ আপডেট হয়েছে।' : 'Blood request updated.');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'অনুরোধ আপডেট করা যায়নি।' : 'Failed to update request.', 'error');
+      return false;
+    }
+  };
+
+  const adminUpdateHospital = async (id: string, updates: Partial<Hospital>): Promise<boolean> => {
+    if (!isAdmin) return false;
+    try {
+      await firestoreService.adminUpdateHospital(id, updates);
+      setHospitals(prev => prev.map(h => (h.id === id ? { ...h, ...updates } : h)));
+      showToast(language === 'bn' ? 'ব্লাড ব্যাংক তথ্য আপডেট হয়েছে।' : 'Hospital updated.');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'তথ্য আপডেট করা যায়নি।' : 'Failed to update hospital.', 'error');
+      return false;
+    }
+  };
+
+  const adminDeleteHospital = async (id: string): Promise<boolean> => {
+    if (!isAdmin) return false;
+    try {
+      await firestoreService.adminDeleteHospital(id);
+      setHospitals(prev => prev.filter(h => h.id !== id));
+      showToast(language === 'bn' ? 'ব্লাড ব্যাংক মুছে ফেলা হয়েছে।' : 'Hospital deleted.');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'মুছে ফেলা যায়নি।' : 'Failed to delete hospital.', 'error');
+      return false;
+    }
+  };
+
+  const adminUpdateStory = async (id: string, updates: Partial<SuccessStory>): Promise<boolean> => {
+    if (!isAdmin) return false;
+    try {
+      await firestoreService.adminUpdateStory(id, updates);
+      setStories(prev => prev.map(s => (s.id === id ? { ...s, ...updates } : s)));
+      showToast(language === 'bn' ? 'গল্প আপডেট হয়েছে।' : 'Story updated.');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'গল্প আপডেট করা যায়নি।' : 'Failed to update story.', 'error');
+      return false;
+    }
+  };
+
+  const adminDeleteStory = async (id: string): Promise<boolean> => {
+    if (!isAdmin) return false;
+    try {
+      await firestoreService.adminDeleteStory(id);
+      setStories(prev => prev.filter(s => s.id !== id));
+      showToast(language === 'bn' ? 'গল্পটি মুছে ফেলা হয়েছে।' : 'Story deleted.');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'গল্প মুছে ফেলা যায়নি।' : 'Failed to delete story.', 'error');
+      return false;
+    }
+  };
+
+  const adminSetReportStatus = async (
+    id: string,
+    status: 'pending' | 'resolved' | 'dismissed'
+  ): Promise<boolean> => {
+    if (!isAdmin) return false;
+    try {
+      await firestoreService.resolveReport(id, status);
+      setReports(prev => prev.map(r => (r.id === id ? { ...r, status } : r)));
+      showToast(language === 'bn' ? 'রিপোর্ট স্ট্যাটাস আপডেট হয়েছে।' : 'Report status updated.');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'রিপোর্ট স্ট্যাটাস আপডেট করা যায়নি।' : 'Failed to update report.', 'error');
+      return false;
+    }
+  };
+
+  const adminDeleteReport = async (id: string): Promise<boolean> => {
+    if (!isAdmin) return false;
+    try {
+      await firestoreService.adminDeleteReport(id);
+      setReports(prev => prev.filter(r => r.id !== id));
+      showToast(language === 'bn' ? 'রিপোর্ট লগ মুছে ফেলা হয়েছে।' : 'Report deleted.');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'রিপোর্ট মুছে ফেলা যায়নি।' : 'Failed to delete report.', 'error');
+      return false;
+    }
+  };
+
+  const addCoAdmin = async (
+    entry: Omit<AdminEntry, 'addedBy' | 'createdAt'>
+  ): Promise<boolean> => {
+    if (!isSuperAdmin) {
+      showToast(language === 'bn' ? 'শুধুমাত্র মূল অ্যাডমিন সহ-অ্যাডমিন যুক্ত করতে পারবেন।' : 'Super admin only.', 'error');
+      return false;
+    }
+    try {
+      const created = await firestoreService.addAdmin(entry);
+      setAdmins(prev => {
+        const exists = prev.some(a => a.uid === created.uid);
+        return exists ? prev.map(a => (a.uid === created.uid ? created : a)) : [created, ...prev];
+      });
+      showToast(language === 'bn' ? 'নতুন সহ-অ্যাডমিন যুক্ত করা হয়েছে!' : 'Co-admin added!');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'সহ-অ্যাডমিন যুক্ত করা যায়নি।' : 'Failed to add co-admin.', 'error');
+      return false;
+    }
+  };
+
+  const removeCoAdmin = async (uid: string): Promise<boolean> => {
+    if (!isSuperAdmin) return false;
+    try {
+      await firestoreService.removeAdmin(uid);
+      setAdmins(prev => prev.filter(a => a.uid !== uid));
+      showToast(language === 'bn' ? 'সহ-অ্যাডমিন সরানো হয়েছে।' : 'Co-admin removed.');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'সহ-অ্যাডমিন সরানো যায়নি।' : 'Failed to remove co-admin.', 'error');
+      return false;
+    }
+  };
+
   const markNotificationRead = (id: string) => {
     setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));
   };
@@ -686,6 +998,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         authReady,
         isLoadingData,
         isAdmin,
+        isSuperAdmin,
+        siteSettings,
+        admins,
         language,
         darkMode,
         notifications,
@@ -711,6 +1026,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         markNotificationRead,
         clearNotifications,
         refreshData,
+        saveSiteSettings,
+        adminGetDonorPrivateInfo,
+        adminUpdateDonor,
+        adminDeleteDonor,
+        adminUpdateBloodRequest,
+        adminUpdateHospital,
+        adminDeleteHospital,
+        adminUpdateStory,
+        adminDeleteStory,
+        adminSetReportStatus,
+        adminDeleteReport,
+        addCoAdmin,
+        removeCoAdmin,
         authModalOpen,
         setAuthModalOpen,
         authModalTab,
@@ -732,6 +1060,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActiveChatPartner,
         startChatWithDonor,
         totalChatUnreadCount,
+        isMobileChatOpen,
+        setIsMobileChatOpen,
       }}
     >
       {children}

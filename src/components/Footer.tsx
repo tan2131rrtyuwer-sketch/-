@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { Droplet, ShieldCheck, Heart } from 'lucide-react';
 
 export const Footer: React.FC = () => {
-  const { language, setActiveTab } = useApp();
+  const { language, setActiveTab, siteSettings } = useApp();
 
   return (
     <footer className="border-t border-neutral-200 bg-neutral-900 text-neutral-300 dark:border-neutral-800">
@@ -16,13 +16,13 @@ export const Footer: React.FC = () => {
                 <Droplet className="h-5 w-5 fill-white" />
               </div>
               <span className="text-lg font-bold text-white tracking-tight">
-                {language === 'bn' ? 'রক্তবন্ধু' : 'RoktoBondhu'}
+                {language === 'bn' ? siteSettings.siteNameBn : siteSettings.siteNameEn}
               </span>
             </div>
             <p className="text-xs text-neutral-400 leading-relaxed">
               {language === 'bn'
-                ? 'একটি অলাভজনক সামাজিক উদ্যোগ। জরুরি সময়ে রক্তের সংকট মেটাতে এবং স্বেচ্ছায় রক্তদানে মানুষকে উৎসাহিত করতে আমরা প্রতিশ্রুতিবদ্ধ।'
-                : 'A humanitarian voluntary blood donation initiative in Bangladesh connecting life-saving donors with urgent patients.'}
+                ? siteSettings.footerAboutBn
+                : siteSettings.footerAboutEn || siteSettings.footerAboutBn}
             </p>
             <div className="pt-2">
               <button
@@ -120,8 +120,8 @@ export const Footer: React.FC = () => {
             </h4>
             <p className="text-xs text-neutral-400 leading-relaxed">
               {language === 'bn'
-                ? 'রক্তবন্ধু সম্পূর্ণ বিনামূল্যে পরিচালিত। রক্ত কেনাবেচা আইনত দণ্ডনীয় অপরাধ। ভুয়া বা আর্থিক লেনদেনের অভিযোগ পেলে রিপোর্ট করুন।'
-                : 'Blood buying and selling is illegal. This directory is strictly voluntary. Please report any fraudulent activity.'}
+                ? siteSettings.footerEthicsBn
+                : siteSettings.footerEthicsEn || siteSettings.footerEthicsBn}
             </p>
             <div className="flex items-center gap-1.5 text-xs text-emerald-400">
               <ShieldCheck className="h-4 w-4" />
@@ -132,7 +132,7 @@ export const Footer: React.FC = () => {
 
         {/* Bottom Bar */}
         <div className="mt-8 pt-8 border-t border-neutral-800 flex flex-col sm:flex-row items-center justify-between text-xs text-neutral-500 gap-4">
-          <p>© {new Date().getFullYear()} রক্তবন্ধু (RoktoBondhu). {language === 'bn' ? 'সর্বস্বত্ব সংরক্ষিত।' : 'All rights reserved.'}</p>
+          <p>© {new Date().getFullYear()} {siteSettings.siteNameBn} ({siteSettings.siteNameEn}). {language === 'bn' ? 'সর্বস্বত্ব সংরক্ষিত।' : 'All rights reserved.'}</p>
           <div className="flex items-center gap-1 text-neutral-400">
             <span>{language === 'bn' ? 'মানবতার সেবায় নিবেদিত' : 'Dedicated to Humanity'}</span>
             <Heart className="h-3.5 w-3.5 text-rose-500 fill-rose-500" />

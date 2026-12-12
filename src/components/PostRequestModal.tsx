@@ -92,17 +92,18 @@ export const PostRequestModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-neutral-900 dark:border dark:border-neutral-800 transition-all">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
+      <div className="relative w-full max-w-lg rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-h-[92dvh] flex flex-col shadow-2xl dark:bg-neutral-900 dark:border dark:border-neutral-800 transition-all">
         <button
           onClick={() => setPostRequestModalOpen(false)}
-          className="absolute top-4 right-4 rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 transition-colors"
+          className="absolute top-3.5 right-3.5 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 transition-colors"
+          aria-label="Close"
         >
           <X className="h-5 w-5" />
         </button>
 
-        <div className="flex items-center gap-2 mb-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-300">
+        <div className="flex items-center gap-2 mb-4 pr-10 shrink-0">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-300">
             <AlertTriangle className="h-5 w-5" />
           </div>
           <div>
@@ -117,7 +118,7 @@ export const PostRequestModal: React.FC = () => {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 max-h-[80vh] overflow-y-auto pr-1">
+        <form onSubmit={handleSubmit} className="space-y-3.5 overflow-y-auto pr-1">
           {/* Blood Group & Bags Needed */}
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -157,11 +158,11 @@ export const PostRequestModal: React.FC = () => {
             <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
               {language === 'bn' ? 'জরুরিতার মাত্রা' : 'Urgency Level'} *
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => setUrgency('critical_today')}
-                className={`py-2 px-2 text-xs font-semibold rounded-lg border text-center transition-all ${
+                className={`min-h-[42px] py-2 px-2 text-xs font-semibold rounded-lg border text-center transition-all ${
                   urgency === 'critical_today'
                     ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
                     : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800'
@@ -172,7 +173,7 @@ export const PostRequestModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setUrgency('within_24h')}
-                className={`py-2 px-2 text-xs font-semibold rounded-lg border text-center transition-all ${
+                className={`min-h-[42px] py-2 px-2 text-xs font-semibold rounded-lg border text-center transition-all ${
                   urgency === 'within_24h'
                     ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
                     : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800'
@@ -183,7 +184,7 @@ export const PostRequestModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setUrgency('normal')}
-                className={`py-2 px-2 text-xs font-semibold rounded-lg border text-center transition-all ${
+                className={`min-h-[42px] py-2 px-2 text-xs font-semibold rounded-lg border text-center transition-all ${
                   urgency === 'normal'
                     ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
                     : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800'
@@ -195,7 +196,7 @@ export const PostRequestModal: React.FC = () => {
           </div>
 
           {/* Patient name & Posted by */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
                 {language === 'bn' ? 'রোগীর নাম' : 'Patient Name'} *
@@ -303,7 +304,7 @@ export const PostRequestModal: React.FC = () => {
           </div>
 
           {/* Contact Numbers */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
                 {language === 'bn' ? 'যোগাযোগ নম্বর' : 'Primary Phone'} *

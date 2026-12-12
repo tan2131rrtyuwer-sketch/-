@@ -40,6 +40,7 @@ export const ChatView: React.FC = () => {
     language,
     activeChatPartner,
     setActiveChatPartner,
+    setIsMobileChatOpen,
     showToast,
     donors,
     setAuthModalOpen,
@@ -147,6 +148,12 @@ export const ChatView: React.FC = () => {
 
     return () => unsubscribe();
   }, [activeConversationId, currentUserId]);
+
+  // Sync active mobile conversation state so bottom nav stays out of the way of chat input & keyboard
+  useEffect(() => {
+    setIsMobileChatOpen(Boolean(activeConversationId));
+    return () => setIsMobileChatOpen(false);
+  }, [activeConversationId, setIsMobileChatOpen]);
 
   // Auto-scroll to bottom on message updates
   useEffect(() => {
@@ -348,17 +355,27 @@ export const ChatView: React.FC = () => {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-2 sm:px-6 lg:px-8 py-3 sm:py-6">
-      <div className="h-[calc(100vh-145px)] sm:h-[calc(100vh-160px)] min-h-[500px] rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl overflow-hidden flex flex-col md:flex-row">
+    <div
+      className={`mx-auto max-w-7xl ${
+        activeConversationId ? 'px-0 py-0 md:px-6 lg:px-8 md:py-5' : 'px-2 py-2 sm:px-6 lg:px-8 md:py-5'
+      }`}
+    >
+      <div
+        className={`${
+          activeConversationId
+            ? 'h-[calc(100dvh-56px)] md:h-[calc(100dvh-120px)] rounded-none md:rounded-3xl border-0 md:border'
+            : 'h-[calc(100dvh-118px)] md:h-[calc(100dvh-120px)] rounded-2xl md:rounded-3xl border'
+        } md:min-h-[500px] border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl overflow-hidden flex flex-col md:flex-row`}
+      >
         
         {/* ================= LEFT PANEL: CONVERSATIONS LIST ================= */}
         <div
-          className={`w-full md:w-80 lg:w-96 border-r border-slate-200 dark:border-slate-800 flex flex-col bg-slate-50/50 dark:bg-slate-900/50 ${
+          className={`w-full md:w-80 lg:w-96 border-r border-slate-200 dark:border-slate-800 flex flex-col flex-1 md:flex-initial min-h-0 bg-slate-50/50 dark:bg-slate-900/50 ${
             activeConversationId ? 'hidden md:flex' : 'flex'
           }`}
         >
           {/* Header */}
-          <div className="p-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+          <div className="p-3.5 sm:p-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-rose-600 to-red-600 text-white shadow-md shadow-rose-600/20">
                 <MessageSquare className="h-5 w-5" />
@@ -375,7 +392,7 @@ export const ChatView: React.FC = () => {
 
             <button
               onClick={() => setIsSearching(!isSearching)}
-              className={`p-2 rounded-xl transition-colors ${
+              className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl transition-colors ${
                 isSearching
                   ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400'
                   : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800'
@@ -535,22 +552,23 @@ export const ChatView: React.FC = () => {
 
         {/* ================= RIGHT PANEL: CONVERSATION VIEW ================= */}
         <div
-          className={`flex-1 flex flex-col bg-white dark:bg-slate-900 ${
+          className={`flex-1 flex flex-col min-h-0 bg-white dark:bg-slate-900 ${
             !activeConversationId ? 'hidden md:flex' : 'flex'
           }`}
         >
           {activeConversationId && activePartnerProfile ? (
             <>
               {/* Conversation Top Header */}
-              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-900/60 backdrop-blur-md">
-                <div className="flex items-center gap-3">
+              <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-900/60 backdrop-blur-md">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                   {/* Mobile Back Button */}
                   <button
                     onClick={() => {
                       setActiveConversationId(null);
                       setActiveChatPartner(null);
                     }}
-                    className="md:hidden p-1.5 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl"
+                    className="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl shrink-0"
+                    aria-label="Back to conversations"
                   >
                     <ArrowLeft className="h-5 w-5" />
                   </button>
@@ -560,29 +578,30 @@ export const ChatView: React.FC = () => {
                     {activePartnerProfile.bloodGroup || '🩸'}
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                         {activePartnerProfile.name}
                       </h3>
-                      <span className="text-[10px] px-2 py-0.2 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold shrink-0">
                         {activePartnerProfile.bloodGroup}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 truncate">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
                       <span>{language === 'bn' ? 'সক্রিয় রক্তদাতা' : 'Active Donor'}</span>
                       <span>•</span>
-                      <span>{activePartnerProfile.district}</span>
+                      <span className="truncate">{activePartnerProfile.district}</span>
                     </p>
                   </div>
                 </div>
 
                 {/* Header Actions Menu */}
-                <div className="relative">
+                <div className="relative shrink-0">
                   <button
                     onClick={() => setShowMenu(!showMenu)}
-                    className="p-2 text-slate-500 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+                    aria-label="Conversation Options"
                   >
                     <MoreVertical className="h-4 w-4" />
                   </button>
@@ -738,11 +757,11 @@ export const ChatView: React.FC = () => {
               )}
 
               {/* Message Input Bottom Area */}
-              <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-2">
+              <div className="p-2.5 sm:p-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                  className={`p-2 rounded-xl transition-colors ${
+                  className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition-colors shrink-0 ${
                     showEmojiPicker
                       ? 'text-rose-600 bg-rose-50 dark:bg-rose-950'
                       : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
@@ -758,20 +777,23 @@ export const ChatView: React.FC = () => {
                   disabled={isBlocked}
                   value={inputText}
                   onChange={e => setInputText(e.target.value)}
+                  onFocus={() => {
+                    setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 220);
+                  }}
                   onKeyDown={handleKeyDown}
                   placeholder={
                     isBlocked
                       ? (language === 'bn' ? 'কথোপকথন ব্লক থাকায় মেসেজ পাঠানো সম্ভব নয়' : 'Chat is blocked')
                       : (language === 'bn' ? 'বার্তা লিখুন...' : 'Write a message...')
                   }
-                  className="flex-1 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-rose-500 focus:bg-white dark:focus:bg-slate-800 disabled:opacity-50"
+                  className="flex-1 min-w-0 min-h-[44px] rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-base md:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-rose-500 focus:bg-white dark:focus:bg-slate-800 disabled:opacity-50"
                 />
 
                 <button
                   type="button"
                   disabled={!inputText.trim() || isBlocked}
                   onClick={() => handleSendMessage()}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-r from-rose-600 to-red-600 text-white shadow-md shadow-rose-600/20 hover:from-rose-700 hover:to-red-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-r from-rose-600 to-red-600 text-white shadow-md shadow-rose-600/20 hover:from-rose-700 hover:to-red-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
                   title="পাঠান"
                 >
                   <Send className="h-4 w-4" />
@@ -801,14 +823,17 @@ export const ChatView: React.FC = () => {
 
       {/* Report Modal */}
       {reportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[90dvh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <ShieldAlert className="h-5 w-5 text-rose-600" />
                 <span>রিপোর্ট বা অভিযোগ দাখিল করুন</span>
               </h3>
-              <button onClick={() => setReportModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button
+                onClick={() => setReportModalOpen(false)}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>

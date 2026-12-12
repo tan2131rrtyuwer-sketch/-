@@ -16,9 +16,15 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isSuperAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'tan2131rrtyuwer@gmail.com';
+    }
+
     function isAdmin() {
       return isSignedIn() && (
-        (request.auth.token.email_verified == true && request.auth.token.email == 'tan2131rrtyuwer@gmail.com') ||
+        isSuperAdmin() ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -74,10 +80,10 @@ service cloud.firestore {
         (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60));
     }
 
-    function isValidPrivateInfo(data) {
+    function isValidPrivateInfo(data, userId) {
       return data.keys().hasAll(['userId']) &&
         data.keys().hasOnly(['userId', 'phone', 'email', 'address', 'gender', 'age', 'updatedAt']) &&
-        data.userId is string && data.userId == request.auth.uid &&
+        data.userId is string && data.userId == userId &&
         (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
         (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
         (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
@@ -220,6 +226,62 @@ service cloud.firestore {
         data.createdAt is string && data.createdAt.size() <= 60;
     }
 
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'siteNameBn', 'siteNameEn', 'taglineBn', 'taglineEn', 'heroBadgeBn',
+          'heroTitleBn', 'heroSubtitleBn', 'announcementEnabled', 'announcementTextBn',
+          'announcementType', 'maintenanceMode', 'maintenanceMessageBn', 'features',
+          'footerAboutBn', 'footerEthicsBn', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'siteNameBn', 'siteNameEn', 'taglineBn', 'taglineEn', 'heroBadgeBn',
+          'heroTitleBn', 'heroTitleEn', 'heroSubtitleBn', 'heroSubtitleEn',
+          'announcementEnabled', 'announcementTextBn', 'announcementTextEn',
+          'announcementType', 'maintenanceMode', 'maintenanceMessageBn', 'features',
+          'footerAboutBn', 'footerAboutEn', 'footerEthicsBn', 'footerEthicsEn',
+          'updatedAt', 'updatedBy'
+        ]) &&
+        data.siteNameBn is string && data.siteNameBn.size() >= 1 && data.siteNameBn.size() <= 80 &&
+        data.siteNameEn is string && data.siteNameEn.size() >= 1 && data.siteNameEn.size() <= 80 &&
+        data.taglineBn is string && data.taglineBn.size() <= 150 &&
+        data.taglineEn is string && data.taglineEn.size() <= 150 &&
+        data.heroBadgeBn is string && data.heroBadgeBn.size() <= 150 &&
+        data.heroTitleBn is string && data.heroTitleBn.size() >= 1 && data.heroTitleBn.size() <= 200 &&
+        (!('heroTitleEn' in data) || (data.heroTitleEn is string && data.heroTitleEn.size() <= 200)) &&
+        data.heroSubtitleBn is string && data.heroSubtitleBn.size() <= 500 &&
+        (!('heroSubtitleEn' in data) || (data.heroSubtitleEn is string && data.heroSubtitleEn.size() <= 500)) &&
+        data.announcementEnabled is bool &&
+        data.announcementTextBn is string && data.announcementTextBn.size() <= 400 &&
+        (!('announcementTextEn' in data) || (data.announcementTextEn is string && data.announcementTextEn.size() <= 400)) &&
+        data.announcementType in ['info', 'warning', 'urgent'] &&
+        data.maintenanceMode is bool &&
+        data.maintenanceMessageBn is string && data.maintenanceMessageBn.size() <= 500 &&
+        data.features is map &&
+        data.features.keys().hasAll(['registration', 'requests', 'chat', 'hospitals', 'stories']) &&
+        data.features.keys().hasOnly(['registration', 'requests', 'chat', 'hospitals', 'stories']) &&
+        data.features.registration is bool &&
+        data.features.requests is bool &&
+        data.features.chat is bool &&
+        data.features.hospitals is bool &&
+        data.features.stories is bool &&
+        data.footerAboutBn is string && data.footerAboutBn.size() <= 500 &&
+        (!('footerAboutEn' in data) || (data.footerAboutEn is string && data.footerAboutEn.size() <= 500)) &&
+        data.footerEthicsBn is string && data.footerEthicsBn.size() <= 500 &&
+        (!('footerEthicsEn' in data) || (data.footerEthicsEn is string && data.footerEthicsEn.size() <= 500)) &&
+        data.updatedAt is string && data.updatedAt.size() <= 60 &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 150));
+    }
+
+    function isValidAdminEntry(data) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'name', 'addedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.addedBy is string && data.addedBy.size() <= 150 &&
+        data.createdAt is string && data.createdAt.size() <= 60;
+    }
+
     // 1. Public Users Collection (Donor Discovery & Chat Identity - Non-PII)
     match /users/{userId} {
       allow get: if isValidId(userId);
@@ -250,17 +312,18 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if false;
+      allow delete: if isAdmin() && isValidId(userId);
 
       // 1b. Strictly Isolated Private PII Subcollection
       match /private/{docId} {
         allow get: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
         allow list: if false;
-        allow create, update: if isOwner(userId) &&
+        allow create, update: if isSignedIn() &&
           isValidId(userId) &&
           docId == 'info' &&
-          isValidPrivateInfo(incoming());
-        allow delete: if false;
+          (isOwner(userId) || isAdmin()) &&
+          isValidPrivateInfo(incoming(), userId);
+        allow delete: if isAdmin() && isValidId(userId) && docId == 'info';
       }
 
       // 1c. Personal Donation History Subcollection
@@ -276,7 +339,7 @@ service cloud.firestore {
           isValidId(donationId) &&
           isValidDonationRecord(incoming()) &&
           incoming().donorId == existing().donorId;
-        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(donationId);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(donationId);
       }
     }
 
@@ -438,7 +501,33 @@ service cloud.firestore {
         isValidReport(incoming()) &&
         incoming().reporterId == existing().reporterId &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // 7. Global Website Settings (Admin CMS & Feature Toggles)
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'global';
+      allow list: if false;
+
+      allow create, update: if isAdmin() &&
+        isValidId(settingId) &&
+        settingId == 'global' &&
+        isValidSiteSettings(incoming());
+
       allow delete: if false;
+    }
+
+    // 8. Delegated Admins Allowlist (Managed exclusively by primary Super Admin)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create, update: if isSuperAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdminEntry(incoming()) &&
+        incoming().uid == adminUid;
+
+      allow delete: if isSuperAdmin() && isValidId(adminUid);
     }
   }
 }

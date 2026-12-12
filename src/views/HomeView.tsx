@@ -35,6 +35,8 @@ export const HomeView: React.FC = () => {
     setPostRequestModalOpen,
     navigateToSearchWithFilters,
     showToast,
+    siteSettings,
+    isAdmin,
   } = useApp();
 
   // Hero Quick Search inputs
@@ -83,30 +85,20 @@ export const HomeView: React.FC = () => {
               <div className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
                 <span className="flex h-2 w-2 rounded-full bg-rose-600 animate-ping" />
                 <span>
-                  {language === 'bn' ? 'স্বেচ্ছায় রক্তদান • মানবসেবার মহৎ ব্রত' : 'Voluntary Blood Network of Bangladesh'}
+                  {language === 'bn' ? siteSettings.heroBadgeBn : siteSettings.taglineEn}
                 </span>
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-[1.15]" style={{ textWrap: 'balance' }}>
-                {language === 'bn' ? (
-                  <>
-                    জীবন বাঁচাতে <span className="text-rose-600 dark:text-rose-500">রক্ত দিন</span>।
-                    <br />
-                    কাছের রক্তদাতা খুঁজুন সহজে।
-                  </>
-                ) : (
-                  <>
-                    Save Lives, <span className="text-rose-600 dark:text-rose-500">Donate Blood</span>.
-                    <br />
-                    Connect with Donors Nearby.
-                  </>
-                )}
+                {language === 'bn'
+                  ? siteSettings.heroTitleBn
+                  : siteSettings.heroTitleEn || siteSettings.heroTitleBn}
               </h1>
 
               <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl leading-relaxed">
                 {language === 'bn'
-                  ? 'রক্তবন্ধু বাংলাদেশের একটি উন্মুক্ত ও মানবিক সামাজিক প্ল্যাটফর্ম। জরুরি রক্তের প্রয়োজনে সরাসরি কথা বলুন ৬৪ জেলার নিবন্ধিত রক্তদাতাদের সাথে।'
-                  : 'RoktoBondhu is an open humanitarian platform uniting voluntary blood donors across all 64 districts of Bangladesh for rapid medical response.'}
+                  ? siteSettings.heroSubtitleBn
+                  : siteSettings.heroSubtitleEn || siteSettings.heroSubtitleBn}
               </p>
 
               {/* QUICK BLOOD SEARCH BOX */}
@@ -141,7 +133,7 @@ export const HomeView: React.FC = () => {
                     <div className="sm:col-span-4 flex items-end">
                       <button
                         type="submit"
-                        className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 py-2.5 px-4 text-sm font-bold text-white shadow-md shadow-rose-600/20 active:scale-95 transition-all"
+                        className="w-full min-h-[46px] flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 py-2.5 px-4 text-sm font-bold text-white shadow-md shadow-rose-600/20 active:scale-95 transition-all"
                       >
                         <Search className="h-4 w-4" />
                         <span>{language === 'bn' ? 'ডোনার খুঁজুন' : 'Find Donors'}</span>
@@ -151,21 +143,21 @@ export const HomeView: React.FC = () => {
 
                   {/* 1-Tap Quick Blood Group Selector Buttons */}
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between gap-2 mb-2">
                       <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                        {language === 'bn' ? '⚡ শুধু রক্তের গ্রুপে ক্লিক করলেই রক্তদাতা দেখতে পাবেন:' : '⚡ Tap a blood group to view donors instantly:'}
+                        {language === 'bn' ? '⚡ রক্তের গ্রুপে ট্যাপ করে খুঁজুন:' : '⚡ Tap a blood group to view donors:'}
                       </span>
-                      <span className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold">
+                      <span className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold shrink-0">
                         {language === 'bn' ? 'তাৎক্ষণিক ফলাফল' : 'Instant Results'}
                       </span>
                     </div>
-                    <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                    <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
                       {bloodGroups.map(bg => (
                         <button
                           key={bg}
                           type="button"
                           onClick={() => navigateToSearchWithFilters(bg, '')}
-                          className="flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-slate-100 hover:bg-rose-600 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-800 dark:text-slate-200 transition-all font-black text-xs shadow-2xs group"
+                          className="min-h-[44px] flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-slate-100 hover:bg-rose-600 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-800 dark:text-slate-200 transition-all font-black text-xs shadow-2xs group"
                           title={`${bg} রক্তদাতা খুঁজুন`}
                         >
                           <span className="group-hover:scale-110 transition-transform">{bg}</span>
@@ -177,24 +169,28 @@ export const HomeView: React.FC = () => {
               </div>
 
               {/* Action CTAs */}
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <button
-                  onClick={() => {
-                    setAuthModalTab('register');
-                    setAuthModalOpen(true);
-                  }}
-                  className="rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-5 py-3 text-xs sm:text-sm font-bold shadow-md hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors flex items-center gap-2"
-                >
-                  <Droplet className="h-4 w-4 fill-current text-rose-500" />
-                  <span>{language === 'bn' ? 'রক্তদাতা হিসেবে যুক্ত হোন' : 'Join as Blood Donor'}</span>
-                </button>
-                <button
-                  onClick={() => setPostRequestModalOpen(true)}
-                  className="rounded-full border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 px-5 py-3 text-xs sm:text-sm font-bold hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors flex items-center gap-2 shadow-xs"
-                >
-                  <AlertCircle className="h-4 w-4" />
-                  <span>{language === 'bn' ? 'জরুরি রক্তের অনুরোধ করুন' : 'Post Urgent Request'}</span>
-                </button>
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
+                {(isAdmin || siteSettings.features.registration) && (
+                  <button
+                    onClick={() => {
+                      setAuthModalTab('register');
+                      setAuthModalOpen(true);
+                    }}
+                    className="min-h-[46px] justify-center rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-5 py-3 text-xs sm:text-sm font-bold shadow-md hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors flex items-center gap-2 whitespace-nowrap"
+                  >
+                    <Droplet className="h-4 w-4 fill-current text-rose-500 shrink-0" />
+                    <span>{language === 'bn' ? 'রক্তদাতা হিসেবে যুক্ত হোন' : 'Join as Blood Donor'}</span>
+                  </button>
+                )}
+                {(isAdmin || siteSettings.features.requests) && (
+                  <button
+                    onClick={() => setPostRequestModalOpen(true)}
+                    className="min-h-[46px] justify-center rounded-full border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 px-5 py-3 text-xs sm:text-sm font-bold hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors flex items-center gap-2 shadow-xs whitespace-nowrap"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{language === 'bn' ? 'জরুরি রক্তের অনুরোধ করুন' : 'Post Urgent Request'}</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -218,8 +214,8 @@ export const HomeView: React.FC = () => {
               </div>
 
               {/* Verified Community Badge */}
-              <div className="absolute -bottom-4 -left-3 rounded-2xl bg-white dark:bg-slate-900 p-3 shadow-xl border border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400">
+              <div className="mt-3 sm:mt-0 sm:absolute sm:-bottom-4 sm:-left-3 rounded-2xl bg-white dark:bg-slate-900 p-3 shadow-xl border border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400">
                   <ShieldCheck className="h-6 w-6" />
                 </div>
                 <div>
@@ -238,8 +234,8 @@ export const HomeView: React.FC = () => {
 
       {/* 2. REAL-TIME STATISTICS */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 text-center md:divide-x divide-slate-100 dark:divide-slate-800">
             <div className="pt-2 md:pt-0">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {language === 'bn' ? 'নিবন্ধিত রক্তদাতা' : 'Registered Donors'}
@@ -457,25 +453,25 @@ export const HomeView: React.FC = () => {
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
                   <a
                     href={`tel:${req.contactPhone}`}
-                    className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 py-2 text-xs font-bold text-white transition-colors shadow-xs"
+                    className="flex-1 min-h-[42px] flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 py-2 text-xs font-bold text-white transition-colors shadow-xs"
                   >
                     <Phone className="h-3.5 w-3.5" />
                     <span>{language === 'bn' ? 'সরাসরি কল' : 'Call'}</span>
                   </a>
                   <button
                     onClick={() => handleWhatsAppShare(req)}
-                    className="flex items-center justify-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 text-xs font-bold transition-colors"
+                    className="min-h-[42px] min-w-[42px] flex items-center justify-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 text-xs font-bold transition-colors"
                     title="WhatsApp"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" />
+                    <MessageCircle className="h-4 w-4" />
                     <span className="hidden sm:inline">WhatsApp</span>
                   </button>
                   <button
                     onClick={() => handleCopyRequest(req)}
-                    className="flex items-center justify-center rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-700 dark:text-slate-200 p-2 text-xs transition-colors"
+                    className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-700 dark:text-slate-200 p-2 text-xs transition-colors"
                     title={language === 'bn' ? 'কপি ও শেয়ার করুন' : 'Share'}
                   >
-                    <Share2 className="h-3.5 w-3.5" />
+                    <Share2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>

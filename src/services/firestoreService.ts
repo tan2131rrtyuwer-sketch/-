@@ -19,6 +19,8 @@ import {
   Hospital,
   SuccessStory,
   ReportItem,
+  SiteSettings,
+  AdminEntry,
 } from '../types';
 
 const cleanId = (prefix: string) =>
@@ -458,7 +460,7 @@ export const firestoreService = {
     }
   },
 
-  async resolveReport(id: string, status: 'resolved' | 'dismissed'): Promise<void> {
+  async resolveReport(id: string, status: 'pending' | 'resolved' | 'dismissed'): Promise<void> {
     const path = `reports/${id}`;
     try {
       await updateDoc(doc(db, 'reports', id), { status });
@@ -466,4 +468,314 @@ export const firestoreService = {
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
   },
+
+  async adminDeleteReport(id: string): Promise<void> {
+    const path = `reports/${id}`;
+    try {
+      await deleteDoc(doc(db, 'reports', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  },
+
+  // ---------------- ADMIN DONOR / CONTENT CONTROL ----------------
+  async adminGetDonorPrivateInfo(uid: string): Promise<{
+    phone?: string;
+    email?: string;
+    address?: string;
+    gender?: 'male' | 'female' | 'other';
+    age?: number;
+  } | null> {
+    const path = `users/${uid}/private/info`;
+    try {
+      const snap = await getDoc(doc(db, 'users', uid, 'private', 'info'));
+      if (!snap.exists()) return null;
+      return snap.data() as any;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, path);
+      return null;
+    }
+  },
+
+  async adminUpdateDonor(
+    uid: string,
+    updates: Partial<Donor>,
+    privateUpdates?: { phone?: string; email?: string; address?: string }
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    const userPath = `users/${uid}`;
+    try {
+      const payload: Record<string, any> = { updatedAt: now };
+      if (updates.name !== undefined) payload.name = (updates.name.trim() || 'রক্তদাতা').substring(0, 100);
+      if (updates.bloodGroup !== undefined) payload.bloodGroup = updates.bloodGroup;
+      if (updates.division !== undefined) payload.division = (updates.division || 'ঢাকা').substring(0, 50);
+      if (updates.district !== undefined) payload.district = (updates.district || 'ঢাকা').substring(0, 50);
+      if (updates.upazila !== undefined) payload.upazila = (updates.upazila || '').substring(0, 50);
+      if (updates.bio !== undefined) payload.bio = (updates.bio || '').substring(0, 300);
+      if (updates.lastDonationDate !== undefined) payload.lastDonationDate = (updates.lastDonationDate || '').substring(0, 20);
+      if (updates.isAvailable !== undefined) payload.isAvailable = Boolean(updates.isAvailable);
+      if (updates.isVerified !== undefined) payload.isVerified = Boolean(updates.isVerified);
+      if (updates.isBlocked !== undefined) payload.isBlocked = Boolean(updates.isBlocked);
+      if (updates.totalDonations !== undefined) {
+        payload.totalDonations = Math.max(0, Math.min(500, Math.round(updates.totalDonations)));
+      }
+      if (updates.badge !== undefined) payload.badge = updates.badge;
+
+      await updateDoc(doc(db, 'users', uid), payload);
+
+      if (privateUpdates) {
+        let existingPriv: Record<string, any> = {};
+        try {
+          const privSnap = await getDoc(doc(db, 'users', uid, 'private', 'info'));
+          if (privSnap.exists()) existingPriv = privSnap.data();
+        } catch {
+          // ignore if missing
+        }
+        const privPayload: Record<string, any> = {
+          ...existingPriv,
+          userId: uid,
+          updatedAt: now,
+        };
+        if (privateUpdates.phone !== undefined) privPayload.phone = privateUpdates.phone.trim().substring(0, 30);
+        if (privateUpdates.email !== undefined) privPayload.email = privateUpdates.email.trim().substring(0, 150);
+        if (privateUpdates.address !== undefined) privPayload.address = privateUpdates.address.trim().substring(0, 300);
+        await setDoc(doc(db, 'users', uid, 'private', 'info'), privPayload);
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, userPath);
+    }
+  },
+
+  async adminDeleteDonor(uid: string): Promise<void> {
+    const path = `users/${uid}`;
+    try {
+      await deleteDoc(doc(db, 'users', uid, 'private', 'info')).catch(() => {});
+      await deleteDoc(doc(db, 'users', uid));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  },
+
+  async adminUpdateBloodRequest(id: string, updates: Partial<BloodRequest>): Promise<void> {
+    const path = `blood_requests/${id}`;
+    try {
+      const payload: Record<string, any> = { updatedAt: new Date().toISOString() };
+      if (updates.patientName !== undefined) payload.patientName = (updates.patientName.trim() || 'রোগী').substring(0, 100);
+      if (updates.bloodGroup !== undefined) payload.bloodGroup = updates.bloodGroup;
+      if (updates.bagsNeeded !== undefined) payload.bagsNeeded = Math.max(1, Math.min(20, Math.round(updates.bagsNeeded)));
+      if (updates.hospitalName !== undefined) payload.hospitalName = (updates.hospitalName.trim() || 'হাসপাতাল').substring(0, 200);
+      if (updates.hospitalAddress !== undefined) payload.hospitalAddress = updates.hospitalAddress.trim().substring(0, 300);
+      if (updates.district !== undefined) payload.district = updates.district.substring(0, 50);
+      if (updates.upazila !== undefined) payload.upazila = updates.upazila.substring(0, 50);
+      if (updates.urgency !== undefined) payload.urgency = updates.urgency;
+      if (updates.contactPhone !== undefined) payload.contactPhone = updates.contactPhone.trim().substring(0, 30);
+      if (updates.altPhone !== undefined) payload.altPhone = updates.altPhone.trim().substring(0, 30);
+      if (updates.reason !== undefined) payload.reason = updates.reason.trim().substring(0, 1000);
+      if (updates.status !== undefined) payload.status = updates.status;
+      if (updates.isVerified !== undefined) payload.isVerified = Boolean(updates.isVerified);
+      await updateDoc(doc(db, 'blood_requests', id), payload);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async adminUpdateHospital(id: string, updates: Partial<Hospital>): Promise<void> {
+    const path = `hospitals/${id}`;
+    try {
+      const payload: Record<string, any> = {};
+      if (updates.name !== undefined) payload.name = (updates.name.trim() || 'প্রতিষ্ঠান').substring(0, 200);
+      if (updates.nameEn !== undefined) payload.nameEn = updates.nameEn.trim().substring(0, 200);
+      if (updates.type !== undefined) payload.type = updates.type;
+      if (updates.district !== undefined) payload.district = updates.district.substring(0, 50);
+      if (updates.address !== undefined) payload.address = updates.address.trim().substring(0, 300);
+      if (updates.phone !== undefined) payload.phone = updates.phone.trim().substring(0, 50);
+      if (updates.emergencyHotline !== undefined) payload.emergencyHotline = updates.emergencyHotline.trim().substring(0, 50);
+      if (updates.is24x7 !== undefined) payload.is24x7 = Boolean(updates.is24x7);
+      if (updates.services !== undefined) {
+        payload.services = updates.services.slice(0, 15).map(s => s.trim()).filter(Boolean);
+      }
+      await updateDoc(doc(db, 'hospitals', id), payload);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async adminDeleteHospital(id: string): Promise<void> {
+    const path = `hospitals/${id}`;
+    try {
+      await deleteDoc(doc(db, 'hospitals', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  },
+
+  async adminUpdateStory(id: string, updates: Partial<SuccessStory>): Promise<void> {
+    const path = `stories/${id}`;
+    try {
+      const payload: Record<string, any> = {};
+      if (updates.patientName !== undefined) payload.patientName = (updates.patientName.trim() || 'রোগী').substring(0, 100);
+      if (updates.donorName !== undefined) payload.donorName = (updates.donorName.trim() || 'রক্তদাতা').substring(0, 100);
+      if (updates.bloodGroup !== undefined) payload.bloodGroup = updates.bloodGroup;
+      if (updates.hospital !== undefined) payload.hospital = (updates.hospital.trim() || 'হাসপাতাল').substring(0, 200);
+      if (updates.district !== undefined) payload.district = updates.district.substring(0, 50);
+      if (updates.date !== undefined) payload.date = updates.date.substring(0, 50);
+      if (updates.storyText !== undefined) payload.storyText = updates.storyText.trim().substring(0, 2000);
+      if (updates.unitsGiven !== undefined) payload.unitsGiven = Math.max(1, Math.min(20, Math.round(updates.unitsGiven)));
+      if (updates.likes !== undefined) payload.likes = Math.max(0, Math.round(updates.likes));
+      await updateDoc(doc(db, 'stories', id), payload);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async adminDeleteStory(id: string): Promise<void> {
+    const path = `stories/${id}`;
+    try {
+      await deleteDoc(doc(db, 'stories', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  },
+
+  // ---------------- GLOBAL SITE SETTINGS ----------------
+  async getSiteSettings(): Promise<SiteSettings | null> {
+    const path = 'site_settings/global';
+    try {
+      const snap = await getDoc(doc(db, 'site_settings', 'global'));
+      if (!snap.exists()) return null;
+      return snap.data() as SiteSettings;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, path);
+      return null;
+    }
+  },
+
+  async saveSiteSettings(settings: SiteSettings): Promise<SiteSettings> {
+    const path = 'site_settings/global';
+    const now = new Date().toISOString();
+    const payload: SiteSettings = {
+      siteNameBn: (settings.siteNameBn.trim() || 'রক্তবন্ধু').substring(0, 80),
+      siteNameEn: (settings.siteNameEn.trim() || 'RoktoBondhu').substring(0, 80),
+      taglineBn: (settings.taglineBn.trim() || 'স্বেচ্ছায় রক্তদান নেটওয়ার্ক').substring(0, 150),
+      taglineEn: (settings.taglineEn.trim() || 'Bangladesh Blood Network').substring(0, 150),
+      heroBadgeBn: (settings.heroBadgeBn.trim() || 'স্বেচ্ছায় রক্তদান • মানবসেবার মহৎ ব্রত').substring(0, 150),
+      heroTitleBn: (settings.heroTitleBn.trim() || 'জীবন বাঁচাতে রক্ত দিন। কাছের রক্তদাতা খুঁজুন সহজে।').substring(0, 200),
+      heroTitleEn: (settings.heroTitleEn.trim() || 'Save Lives, Donate Blood. Connect with Donors Nearby.').substring(0, 200),
+      heroSubtitleBn: (settings.heroSubtitleBn.trim() || '').substring(0, 500),
+      heroSubtitleEn: (settings.heroSubtitleEn.trim() || '').substring(0, 500),
+      announcementEnabled: Boolean(settings.announcementEnabled),
+      announcementTextBn: (settings.announcementTextBn || '').trim().substring(0, 400),
+      announcementTextEn: (settings.announcementTextEn || '').trim().substring(0, 400),
+      announcementType: ['info', 'warning', 'urgent'].includes(settings.announcementType)
+        ? settings.announcementType
+        : 'info',
+      maintenanceMode: Boolean(settings.maintenanceMode),
+      maintenanceMessageBn: (settings.maintenanceMessageBn || '').trim().substring(0, 500),
+      features: {
+        registration: settings.features?.registration !== false,
+        requests: settings.features?.requests !== false,
+        chat: settings.features?.chat !== false,
+        hospitals: settings.features?.hospitals !== false,
+        stories: settings.features?.stories !== false,
+      },
+      footerAboutBn: (settings.footerAboutBn || '').trim().substring(0, 500),
+      footerAboutEn: (settings.footerAboutEn || '').trim().substring(0, 500),
+      footerEthicsBn: (settings.footerEthicsBn || '').trim().substring(0, 500),
+      footerEthicsEn: (settings.footerEthicsEn || '').trim().substring(0, 500),
+      updatedAt: now,
+      updatedBy: (auth.currentUser?.email || 'admin').substring(0, 150),
+    };
+    try {
+      await setDoc(doc(db, 'site_settings', 'global'), payload);
+      return payload;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+      return payload;
+    }
+  },
+
+  // ---------------- CO-ADMIN ALLOWLIST ----------------
+  async isUserCoAdmin(uid: string): Promise<boolean> {
+    try {
+      const snap = await getDoc(doc(db, 'admins', uid));
+      return snap.exists();
+    } catch {
+      return false;
+    }
+  },
+
+  async listAdmins(): Promise<AdminEntry[]> {
+    const path = 'admins';
+    try {
+      const snap = await getDocs(query(collection(db, path), limit(50)));
+      return snap.docs.map(d => d.data() as AdminEntry);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, path);
+      return [];
+    }
+  },
+
+  async addAdmin(entry: Omit<AdminEntry, 'addedBy' | 'createdAt'>): Promise<AdminEntry> {
+    const path = `admins/${entry.uid}`;
+    const payload: AdminEntry = {
+      uid: entry.uid.trim().substring(0, 128),
+      email: entry.email.trim().substring(0, 150),
+      name: (entry.name.trim() || 'Co-Admin').substring(0, 100),
+      addedBy: (auth.currentUser?.email || 'super-admin').substring(0, 150),
+      createdAt: new Date().toISOString(),
+    };
+    try {
+      await setDoc(doc(db, 'admins', payload.uid), payload);
+      return payload;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+      return payload;
+    }
+  },
+
+  async removeAdmin(uid: string): Promise<void> {
+    const path = `admins/${uid}`;
+    try {
+      await deleteDoc(doc(db, 'admins', uid));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  },
 };
+
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  siteNameBn: 'রক্তবন্ধু',
+  siteNameEn: 'RoktoBondhu',
+  taglineBn: 'স্বেচ্ছায় রক্তদান নেটওয়ার্ক',
+  taglineEn: 'Bangladesh Blood Network',
+  heroBadgeBn: 'স্বেচ্ছায় রক্তদান • মানবসেবার মহৎ ব্রত',
+  heroTitleBn: 'জীবন বাঁচাতে রক্ত দিন। কাছের রক্তদাতা খুঁজুন সহজে।',
+  heroTitleEn: 'Save Lives, Donate Blood. Connect with Donors Nearby.',
+  heroSubtitleBn:
+    'রক্তবন্ধু বাংলাদেশের একটি উন্মুক্ত ও মানবিক সামাজিক প্ল্যাটফর্ম। জরুরি রক্তের প্রয়োজনে সরাসরি কথা বলুন ৬৪ জেলার নিবন্ধিত রক্তদাতাদের সাথে।',
+  heroSubtitleEn:
+    'RoktoBondhu is an open humanitarian platform uniting voluntary blood donors across all 64 districts of Bangladesh for rapid medical response.',
+  announcementEnabled: false,
+  announcementTextBn: 'জরুরি রক্তের প্রয়োজনে এখনই রক্তের গ্রুপ দিয়ে সার্চ করুন অথবা লাইভ চ্যাটে যোগাযোগ করুন।',
+  announcementTextEn: 'Search donors directly by blood group or reach out via live chat in emergencies.',
+  announcementType: 'info',
+  maintenanceMode: false,
+  maintenanceMessageBn: 'ওয়েবসাইটের জরুরি রক্ষণাবেক্ষণ কাজ চলছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।',
+  features: {
+    registration: true,
+    requests: true,
+    chat: true,
+    hospitals: true,
+    stories: true,
+  },
+  footerAboutBn:
+    'একটি অলাভজনক সামাজিক উদ্যোগ। জরুরি সময়ে রক্তের সংকট মেটাতে এবং স্বেচ্ছায় রক্তদানে মানুষকে উৎসাহিত করতে আমরা প্রতিশ্রুতিবদ্ধ।',
+  footerAboutEn:
+    'A humanitarian voluntary blood donation initiative in Bangladesh connecting life-saving donors with urgent patients.',
+  footerEthicsBn:
+    'রক্তবন্ধু সম্পূর্ণ বিনামূল্যে পরিচালিত। রক্ত কেনাবেচা আইনত দণ্ডনীয় অপরাধ। ভুয়া বা আর্থিক লেনদেনের অভিযোগ পেলে রিপোর্ট করুন।',
+  footerEthicsEn:
+    'Blood buying and selling is illegal. This directory is strictly voluntary. Please report any fraudulent activity.',
+  updatedAt: '',
+};
+

@@ -15,11 +15,12 @@ export const DonorCertificateModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="relative w-full max-w-2xl rounded-2xl bg-white p-6 sm:p-8 shadow-2xl dark:bg-neutral-900 dark:border dark:border-neutral-800 transition-all">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
+      <div className="relative w-full max-w-2xl rounded-t-3xl sm:rounded-2xl bg-white p-4 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[92dvh] overflow-y-auto shadow-2xl dark:bg-neutral-900 dark:border dark:border-neutral-800 transition-all">
         <button
           onClick={() => setCertificateModalDonor(null)}
-          className="absolute top-4 right-4 rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 transition-colors print:hidden"
+          className="absolute top-3 right-3 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 transition-colors print:hidden z-10"
+          aria-label="Close"
         >
           <X className="h-5 w-5" />
         </button>
@@ -58,34 +59,34 @@ export const DonorCertificateModal: React.FC = () => {
               : `Blood Group: ${donor.bloodGroup} | Total Donations: ${donor.totalDonations} times | Location: ${donor.district}, Bangladesh. A true community hero.`}
           </p>
 
-          <div className="grid grid-cols-2 gap-8 pt-4 border-t border-neutral-200 dark:border-neutral-800 text-xs text-neutral-500">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 pt-4 border-t border-neutral-200 dark:border-neutral-800 text-xs text-neutral-500">
             <div>
               <p className="font-semibold text-neutral-800 dark:text-neutral-200">
                 {new Date().toLocaleDateString('bn-BD')}
               </p>
               <p>{language === 'bn' ? 'ইস্যুর তারিখ' : 'Issue Date'}</p>
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center justify-center gap-1 text-rose-600 font-semibold">
-                <ShieldCheck className="h-4 w-4" />
+                <ShieldCheck className="h-4 w-4 shrink-0" />
                 <span>{language === 'bn' ? 'যাচাইকৃত রক্তবন্ধু সনদ' : 'Verified RoktoBondhu Seal'}</span>
               </div>
-              <p>{language === 'bn' ? 'আইডি: ' + donor.id : 'ID: ' + donor.id}</p>
+              <p className="truncate">{language === 'bn' ? 'আইডি: ' + donor.id : 'ID: ' + donor.id}</p>
             </div>
           </div>
         </div>
 
         {/* Action button */}
-        <div className="mt-5 flex justify-end gap-3 print:hidden">
+        <div className="mt-5 flex flex-wrap justify-end gap-2.5 print:hidden">
           <button
             onClick={() => setCertificateModalDonor(null)}
-            className="rounded-lg border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300"
+            className="min-h-[44px] rounded-xl border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300"
           >
             {language === 'bn' ? 'বন্ধ করুন' : 'Close'}
           </button>
           <button
             onClick={handlePrint}
-            className="flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 shadow-sm"
+            className="min-h-[44px] flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 shadow-sm"
           >
             <Printer className="h-4 w-4" />
             <span>{language === 'bn' ? 'সনদ প্রিন্ট / সেভ করুন' : 'Print / Save PDF'}</span>

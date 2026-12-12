@@ -150,9 +150,9 @@ export const DashboardView: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+    <div className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8 lg:px-8 space-y-5 sm:space-y-6">
       {/* 1. HERO USER CARD & STATUS BANNER */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start sm:items-center gap-4">
             {/* Blood Avatar */}
@@ -449,7 +449,7 @@ export const DashboardView: React.FC = () => {
       {/* TAB 2: DONATION HISTORY */}
       {dashTab === 'history' && (
         <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-bold text-neutral-900 dark:text-white">
                 {language === 'bn' ? 'আমার রক্তদানের ইতিহাস' : 'My Blood Donation Log'}
@@ -460,7 +460,7 @@ export const DashboardView: React.FC = () => {
             </div>
             <button
               onClick={() => setShowAddDonationModal(true)}
-              className="flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-700 shadow-sm"
+              className="min-h-[42px] self-start sm:self-auto flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-700 shadow-sm whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
               <span>{language === 'bn' ? 'নতুন রক্তদান যোগ করুন' : 'Log Donation'}</span>
@@ -560,8 +560,8 @@ export const DashboardView: React.FC = () => {
 
       {/* ADD DONATION MODAL */}
       {showAddDonationModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-neutral-900 dark:border dark:border-neutral-800">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
+          <div className="relative w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[90dvh] overflow-y-auto shadow-2xl dark:bg-neutral-900 dark:border dark:border-neutral-800">
             <h3 className="text-sm font-bold text-neutral-900 dark:text-white mb-3">
               {language === 'bn' ? 'নতুন রক্তদানের তথ্য যোগ করুন' : 'Log Blood Donation'}
             </h3>
@@ -575,7 +575,7 @@ export const DashboardView: React.FC = () => {
                   required
                   value={donationDate}
                   onChange={e => setDonationDate(e.target.value)}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-1.5 text-xs dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-xs dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                 />
               </div>
 
@@ -589,7 +589,7 @@ export const DashboardView: React.FC = () => {
                   placeholder="যেমন: ঢাকা মেডিকেল কলেজ হাসপাতাল"
                   value={hospitalName}
                   onChange={e => setHospitalName(e.target.value)}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-1.5 text-xs dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-xs dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                 />
               </div>
 
@@ -602,7 +602,7 @@ export const DashboardView: React.FC = () => {
                   placeholder="যেমন: অজ্ঞাত বা রোগীর নাম"
                   value={recipientName}
                   onChange={e => setRecipientName(e.target.value)}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-1.5 text-xs dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-xs dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                 />
               </div>
 
@@ -616,7 +616,7 @@ export const DashboardView: React.FC = () => {
                   max={2}
                   value={units}
                   onChange={e => setUnits(Number(e.target.value))}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-1.5 text-xs dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-xs dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                 />
               </div>
 
@@ -624,13 +624,13 @@ export const DashboardView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowAddDonationModal(false)}
-                  className="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300"
+                  className="min-h-[42px] rounded-xl border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300"
                 >
                   {language === 'bn' ? 'বাতিল' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-rose-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-rose-700"
+                  className="min-h-[42px] rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700"
                 >
                   {language === 'bn' ? 'যোগ করুন' : 'Save Record'}
                 </button>
