@@ -114,6 +114,8 @@ interface AppContextType {
   setAuthModalOpen: (open: boolean) => void;
   authModalTab: 'login' | 'register';
   setAuthModalTab: (tab: 'login' | 'register') => void;
+  authError: { code: string; message: string; domain?: string } | null;
+  clearAuthError: () => void;
   postRequestModalOpen: boolean;
   setPostRequestModalOpen: (open: boolean) => void;
   certificateModalDonor: Donor | null;
@@ -222,6 +224,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // 6. Modals
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<'login' | 'register'>('login');
+  const [authError, setAuthError] = useState<{ code: string; message: string; domain?: string } | null>(null);
   const [postRequestModalOpen, setPostRequestModalOpen] = useState(false);
   const [certificateModalDonor, setCertificateModalDonor] = useState<Donor | null>(null);
   const [reportModalDonor, setReportModalDonor] = useState<Donor | null>(null);
@@ -362,7 +365,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         }
       })
-      .catch(() => {});
+      .catch(err => {
+        const code = err?.code || '';
+        if (code) {
+          const msg =
+            code === 'auth/unauthorized-domain'
+              ? `এই ডোমেইন (${typeof window !== 'undefined' ? window.location.hostname : ''}) Firebase-এ অনুমোদিত নয়।`
+              : err?.message || 'গুগল লগইন ব্যর্থ হয়েছে';
+          setAuthError({
+            code,
+            message: msg,
+            domain: typeof window !== 'undefined' ? window.location.hostname : undefined,
+          });
+        }
+      });
 
     return () => unsubscribe();
   }, []);
@@ -430,8 +446,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const clearAuthError = useCallback(() => setAuthError(null), []);
+
+  const buildAuthErrorInfo = (err: any) => {
+    const code = err?.code || 'auth/unknown';
+    const domain = typeof window !== 'undefined' ? window.location.hostname : '';
+    let message = err?.message || 'গুগল লগইন ব্যর্থ হয়েছে';
+
+    if (code === 'auth/unauthorized-domain') {
+      message =
+        language === 'bn'
+          ? `এই ওয়েবসাইট ডোমেইন (${domain}) Firebase Authorized Domains তালিকায় যুক্ত নেই।`
+          : `Domain (${domain}) is not authorized in Firebase Console.`;
+    } else if (code === 'auth/popup-blocked') {
+      message =
+        language === 'bn'
+          ? 'ব্রাউজার গুগল পপ-আপ ব্লক করেছে। পপ-আপ Allow করুন অথবা Chrome/Safari ব্রাউজারে খুলুন।'
+          : 'Popup blocked by browser. Please allow popups or open in Chrome/Safari.';
+    } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      message =
+        language === 'bn'
+          ? 'গুগল লগইন সম্পন্ন করার আগেই পপ-আপ উইন্ডো বন্ধ হয়ে গেছে। আবার চেষ্টা করুন।'
+          : 'Login popup was closed before signing in. Please try again.';
+    } else if (code === 'auth/operation-not-allowed') {
+      message =
+        language === 'bn'
+          ? 'Firebase Console-এ Google Sign-In চালু করা নেই (Authentication -> Sign-in method)।'
+          : 'Google Sign-In provider is not enabled in Firebase Console.';
+    } else if (code === 'auth/network-request-failed') {
+      message =
+        language === 'bn'
+          ? 'ইন্টারনেট সংযোগের সমস্যার কারণে গুগল সার্ভারের সাথে সংযোগ করা যায়নি।'
+          : 'Network error while connecting to Firebase Auth.';
+    }
+    return { code, message, domain };
+  };
+
   // Real Google Authentication (supports mobile redirect fallback when not inside iframe)
   const loginWithGoogle = async (): Promise<'signed_in' | 'needs_profile' | 'error'> => {
+    setAuthError(null);
     try {
       const res = await signInWithPopup(auth, googleProvider);
       const user = res.user;
@@ -472,20 +525,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           await signInWithRedirect(auth, googleProvider);
           return 'signed_in';
         } catch (redirectErr: any) {
-          showToast(redirectErr?.message || 'গুগল লগইন ব্যর্থ হয়েছে', 'error');
+          const info = buildAuthErrorInfo(redirectErr);
+          setAuthError(info);
+          showToast(info.message, 'error');
           return 'error';
         }
       }
-      if (code === 'auth/popup-blocked') {
-        showToast(
-          language === 'bn'
-            ? 'ব্রাউজারের পপ-আপ ব্লক করা রয়েছে। অনুগ্রহ করে পপ-আপ অনুমতি দিন অথবা Chrome/Safari-তে খুলুন।'
-            : 'Popup blocked by browser. Please allow popups or open in Chrome/Safari.',
-          'error'
-        );
-      } else {
-        showToast(err?.message || 'গুগল লগইন ব্যর্থ হয়েছে', 'error');
-      }
+      const info = buildAuthErrorInfo(err);
+      setAuthError(info);
+      showToast(info.message, 'error');
       return 'error';
     }
   };
@@ -505,6 +553,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const registerDonor = async (
     donorData: Omit<Donor, 'id' | 'joinedDate' | 'badge' | 'totalDonations' | 'reportCount' | 'isVerified'>
   ): Promise<Donor | null> => {
+    setAuthError(null);
     let uid = auth.currentUser?.uid;
     let googlePhoto = auth.currentUser?.photoURL || '';
     let googleEmail = auth.currentUser?.email || '';
@@ -515,11 +564,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         uid = res.user?.uid;
         googlePhoto = res.user?.photoURL || '';
         googleEmail = res.user?.email || '';
-      } catch {
-        showToast(
-          language === 'bn' ? 'প্রোফাইল তৈরি করতে প্রথমে গুগল লগইন প্রয়োজন।' : 'Please sign in with Google first.',
-          'error'
-        );
+      } catch (err: any) {
+        const info = buildAuthErrorInfo(err);
+        setAuthError(info);
+        showToast(info.message, 'error');
         return null;
       }
     }
@@ -564,7 +612,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ]);
       showToast(language === 'bn' ? 'রক্তদাতা প্রোফাইল সফলভাবে সংরক্ষিত হয়েছে!' : 'Donor profile saved!');
       return newDonor;
-    } catch {
+    } catch (err: any) {
+      const code = err?.code || 'firestore/save-failed';
+      setAuthError({
+        code,
+        message:
+          language === 'bn'
+            ? 'গুগল লগইন হয়েছে, তবে প্রোফাইল সংরক্ষণে Firebase সমস্যা হয়েছে।'
+            : 'Google signed in, but saving profile to Firebase failed.',
+        domain: typeof window !== 'undefined' ? window.location.hostname : undefined,
+      });
       showToast(language === 'bn' ? 'প্রোফাইল সংরক্ষণে সমস্যা হয়েছে।' : 'Failed to save profile.', 'error');
       return null;
     }
@@ -1043,6 +1100,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setAuthModalOpen,
         authModalTab,
         setAuthModalTab,
+        authError,
+        clearAuthError,
         postRequestModalOpen,
         setPostRequestModalOpen,
         certificateModalDonor,

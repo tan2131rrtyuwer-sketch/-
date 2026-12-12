@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { BloodGroup } from '../types';
 import { BANGLADESH_DIVISIONS } from '../data/bangladeshLocations';
-import { X, ShieldCheck, ArrowRight, ArrowLeft, Phone, User as UserIcon, Mail } from 'lucide-react';
+import { X, ShieldCheck, ArrowRight, ArrowLeft, Phone, User as UserIcon, Mail, AlertTriangle, Copy } from 'lucide-react';
 
 export const AuthModal: React.FC = () => {
   const {
@@ -12,6 +12,8 @@ export const AuthModal: React.FC = () => {
     firebaseUser,
     loginWithGoogle,
     registerDonor,
+    authError,
+    clearAuthError,
     language,
     showToast,
   } = useApp();
@@ -39,7 +41,8 @@ export const AuthModal: React.FC = () => {
   useEffect(() => {
     setTab(authModalTab);
     setStep(1);
-  }, [authModalTab, authModalOpen]);
+    clearAuthError();
+  }, [authModalTab, authModalOpen, clearAuthError]);
 
   useEffect(() => {
     if (firebaseUser) {
@@ -177,6 +180,40 @@ export const AuthModal: React.FC = () => {
                   : language === 'bn' ? 'গুগল অ্যাকাউন্ট দিয়ে এগিয়ে যান' : 'Continue with Google'}
               </span>
             </button>
+
+            {authError && (
+              <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-3.5 text-left space-y-2">
+                <div className="flex items-start gap-2 text-rose-700 dark:text-rose-300">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <div className="text-xs space-y-1 min-w-0">
+                    <p className="font-bold">{authError.message}</p>
+                    <p className="text-[10px] font-mono text-rose-600/80 dark:text-rose-400/80">
+                      Error Code: {authError.code}
+                    </p>
+                  </div>
+                </div>
+                {authError.code === 'auth/unauthorized-domain' && authError.domain && (
+                  <div className="pt-1 border-t border-rose-200/70 dark:border-rose-800/60 space-y-1.5 text-[11px] text-rose-800 dark:text-rose-200">
+                    <p>
+                      সমাধান: Firebase Console → Authentication → Settings → Authorized domains-এ গিয়ে নিচের ডোমেইনটি যোগ করুন:
+                    </p>
+                    <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 rounded-lg px-2.5 py-1.5 border border-rose-200 dark:border-rose-800">
+                      <span className="font-mono text-[10px] truncate">{authError.domain}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(authError.domain || '');
+                          showToast('ডোমেইন কপি হয়েছে!');
+                        }}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 shrink-0"
+                      >
+                        <Copy className="h-3 w-3" /> কপি
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="pt-2 text-center">
               <button
@@ -494,6 +531,40 @@ export const AuthModal: React.FC = () => {
                     </div>
                   </div>
                 </div>
+
+                {authError && (
+                  <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-3.5 text-left space-y-2">
+                    <div className="flex items-start gap-2 text-rose-700 dark:text-rose-300">
+                      <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <div className="text-xs space-y-1 min-w-0">
+                        <p className="font-bold">{authError.message}</p>
+                        <p className="text-[10px] font-mono text-rose-600/80 dark:text-rose-400/80">
+                          Error Code: {authError.code}
+                        </p>
+                      </div>
+                    </div>
+                    {authError.code === 'auth/unauthorized-domain' && authError.domain && (
+                      <div className="pt-1 border-t border-rose-200/70 dark:border-rose-800/60 space-y-1.5 text-[11px] text-rose-800 dark:text-rose-200">
+                        <p>
+                          সমাধান: Firebase Console → Authentication → Settings → Authorized domains-এ গিয়ে নিচের ডোমেইনটি যোগ করুন:
+                        </p>
+                        <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 rounded-lg px-2.5 py-1.5 border border-rose-200 dark:border-rose-800">
+                          <span className="font-mono text-[10px] truncate">{authError.domain}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(authError.domain || '');
+                              showToast('ডোমেইন কপি হয়েছে!');
+                            }}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 shrink-0"
+                          >
+                            <Copy className="h-3 w-3" /> কপি
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="flex gap-2.5 pt-2">
                   <button
