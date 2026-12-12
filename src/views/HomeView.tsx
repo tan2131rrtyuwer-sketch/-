@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { BloodGroup } from '../types';
-import { ALL_DISTRICTS } from '../data/bangladeshLocations';
-import { BLOOD_COMPATIBILITY } from '../data/mockData';
+import { BLOOD_COMPATIBILITY } from '../data/bloodCompatibility';
 import { toBengaliNumber } from '../utils/translations';
 import heroBloodDonationImg from '../assets/images/hero_blood_donation_1790381887300.jpg';
 import communityBloodDriveImg from '../assets/images/community_blood_drive_1790381900041.jpg';
@@ -40,7 +39,6 @@ export const HomeView: React.FC = () => {
 
   // Hero Quick Search inputs
   const [selectedGroup, setSelectedGroup] = useState<BloodGroup | ''>('');
-  const [selectedDistrict, setSelectedDistrict] = useState<string>('');
 
   // Interactive Blood Compatibility Matrix state
   const [activeMatrixGroup, setActiveMatrixGroup] = useState<BloodGroup>('O+');
@@ -50,11 +48,13 @@ export const HomeView: React.FC = () => {
     navigateToSearchWithFilters(selectedGroup || '', '');
   };
 
-  // Stats calculation
-  const totalDonors = donors.length + 1240;
+  // Real statistics from Firestore data
+  const totalDonors = donors.length;
+  const availableDonors = donors.filter(d => d.isAvailable).length;
   const activeRequests = requests.filter(r => r.status === 'open').length;
-  const successfulMatches = 840 + donors.reduce((acc, d) => acc + d.totalDonations, 0);
-  const todayDonations = 28;
+  const successfulMatches =
+    donors.reduce((acc, d) => acc + d.totalDonations, 0) +
+    requests.filter(r => r.status === 'fulfilled').length;
 
   // Active critical requests
   const urgentRequests = requests.filter(r => r.status === 'open').slice(0, 3);
@@ -245,34 +245,34 @@ export const HomeView: React.FC = () => {
                 {language === 'bn' ? 'নিবন্ধিত রক্তদাতা' : 'Registered Donors'}
               </span>
               <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-                {language === 'bn' ? toBengaliNumber(totalDonors) : totalDonors}+
+                {language === 'bn' ? toBengaliNumber(totalDonors) : totalDonors}
               </p>
               <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                {language === 'bn' ? '৬৪ জেলায় সক্রিয়' : 'Active nationwide'}
+                {language === 'bn' ? 'সক্রিয় প্রোফাইল' : 'Verified profiles'}
               </span>
             </div>
 
             <div className="pt-4 md:pt-0 md:pl-6">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {language === 'bn' ? 'আজকের রক্তদান' : "Today's Donations"}
+                {language === 'bn' ? 'এখনই রক্তদানে প্রস্তুত' : 'Ready to Donate'}
               </span>
               <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-500 tabular-nums">
-                {language === 'bn' ? toBengaliNumber(todayDonations) : todayDonations} ব্যাগ
+                {language === 'bn' ? toBengaliNumber(availableDonors) : availableDonors} জন
               </p>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                {language === 'bn' ? 'হাসপাতালে সম্পন্ন' : 'Across clinics'}
+                {language === 'bn' ? 'সরাসরি চ্যাটে উপলব্ধ' : 'Available now'}
               </span>
             </div>
 
             <div className="pt-4 md:pt-0 md:pl-6">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {language === 'bn' ? 'সফল ম্যাচ ও জীবন রক্ষা' : 'Lives Impacted'}
+                {language === 'bn' ? 'সফল রক্তদান রেকর্ড' : 'Recorded Donations'}
               </span>
               <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-                {language === 'bn' ? toBengaliNumber(successfulMatches) : successfulMatches}+
+                {language === 'bn' ? toBengaliNumber(successfulMatches) : successfulMatches}
               </p>
               <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                {language === 'bn' ? 'সরাসরি ডোনেশন' : 'Direct connections'}
+                {language === 'bn' ? 'সরাসরি ডোনেশন' : 'Verified impacts'}
               </span>
             </div>
 
@@ -283,8 +283,8 @@ export const HomeView: React.FC = () => {
               <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-500 tabular-nums">
                 {language === 'bn' ? toBengaliNumber(activeRequests) : activeRequests} টি
               </p>
-              <span className="text-[11px] text-rose-600 font-semibold animate-pulse">
-                {language === 'bn' ? 'জরুরি ডোনার দরকার' : 'Urgent donor needed'}
+              <span className="text-[11px] text-rose-600 font-semibold">
+                {language === 'bn' ? 'লাইভ অনুরোধ বোর্ড' : 'Live request board'}
               </span>
             </div>
           </div>
@@ -379,6 +379,25 @@ export const HomeView: React.FC = () => {
           </button>
         </div>
 
+        {urgentRequests.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-8 sm:p-10 text-center bg-white dark:bg-slate-900">
+            <AlertCircle className="h-9 w-9 text-rose-500 mx-auto mb-2" />
+            <p className="text-sm font-bold text-slate-900 dark:text-white">
+              {language === 'bn' ? 'এই মুহূর্তে কোনো চলমান রক্তের অনুরোধ নেই' : 'No open urgent blood requests right now'}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
+              {language === 'bn'
+                ? 'জরুরি রক্তের প্রয়োজন হলে এখনই নতুন অনুরোধ পোস্ট করুন।'
+                : 'Need blood urgently? Post a request now so donors can reach out.'}
+            </p>
+            <button
+              onClick={() => setPostRequestModalOpen(true)}
+              className="rounded-full bg-rose-600 hover:bg-rose-700 text-white px-5 py-2 text-xs font-bold shadow-xs transition-colors"
+            >
+              {language === 'bn' ? 'জরুরি রক্তের অনুরোধ পোস্ট করুন' : 'Post Urgent Request'}
+            </button>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {urgentRequests.map(req => {
             const isCritical = req.urgency === 'critical_today';
@@ -463,6 +482,7 @@ export const HomeView: React.FC = () => {
             );
           })}
         </div>
+        )}
       </section>
 
       {/* 4. INTERACTIVE BLOOD COMPATIBILITY MATRIX */}

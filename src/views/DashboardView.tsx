@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { BloodGroup } from '../types';
 import { BANGLADESH_DIVISIONS } from '../data/bangladeshLocations';
@@ -24,16 +24,19 @@ import {
 export const DashboardView: React.FC = () => {
   const {
     currentUser,
+    firebaseUser,
+    donationRecords,
     updateProfile,
     toggleAvailability,
     addDonationRecord,
     requests,
     notifications,
-    markNotificationRead,
     clearNotifications,
     language,
     setAuthModalOpen,
+    setAuthModalTab,
     setCertificateModalDonor,
+    showToast,
   } = useApp();
 
   // Active dashboard tab
@@ -41,14 +44,27 @@ export const DashboardView: React.FC = () => {
 
   // Edit profile state
   const [isEditing, setIsEditing] = useState(false);
-  const [editName, setEditName] = useState(currentUser?.name || '');
-  const [editPhone, setEditPhone] = useState(currentUser?.phone || '');
-  const [editEmail, setEditEmail] = useState(currentUser?.email || '');
-  const [editDistrict, setEditDistrict] = useState(currentUser?.district || 'ঢাকা');
-  const [editUpazila, setEditUpazila] = useState(currentUser?.upazila || 'ধানমন্ডি');
-  const [editAddress, setEditAddress] = useState(currentUser?.address || '');
-  const [editBio, setEditBio] = useState(currentUser?.bio || '');
-  const [editLastDate, setEditLastDate] = useState(currentUser?.lastDonationDate || '');
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editDistrict, setEditDistrict] = useState('ঢাকা');
+  const [editUpazila, setEditUpazila] = useState('ধানমন্ডি');
+  const [editAddress, setEditAddress] = useState('');
+  const [editBio, setEditBio] = useState('');
+  const [editLastDate, setEditLastDate] = useState('');
+
+  useEffect(() => {
+    if (currentUser) {
+      setEditName(currentUser.name || '');
+      setEditPhone(currentUser.phone || '');
+      setEditEmail(currentUser.email || '');
+      setEditDistrict(currentUser.district || 'ঢাকা');
+      setEditUpazila(currentUser.upazila || '');
+      setEditAddress(currentUser.address || '');
+      setEditBio(currentUser.bio || '');
+      setEditLastDate(currentUser.lastDonationDate || '');
+    }
+  }, [currentUser]);
 
   // Add donation form state
   const [showAddDonationModal, setShowAddDonationModal] = useState(false);
@@ -56,7 +72,6 @@ export const DashboardView: React.FC = () => {
   const [hospitalName, setHospitalName] = useState('');
   const [recipientName, setRecipientName] = useState('');
   const [units, setUnits] = useState(1);
-  const [donationNotes, setDonationNotes] = useState('');
 
   if (!currentUser) {
     return (
@@ -65,18 +80,29 @@ export const DashboardView: React.FC = () => {
           <User className="h-8 w-8" />
         </div>
         <h2 className="text-xl font-bold text-neutral-900 dark:text-white">
-          {language === 'bn' ? 'ড্যাশবোর্ড দেখতে লগইন করুন' : 'Sign in to access your dashboard'}
+          {firebaseUser
+            ? language === 'bn' ? 'রক্তদাতা প্রোফাইল সম্পূর্ণ করুন' : 'Complete Your Donor Profile'
+            : language === 'bn' ? 'ড্যাশবোর্ড দেখতে লগইন করুন' : 'Sign in to access your dashboard'}
         </h2>
         <p className="text-xs text-neutral-500 mt-1 mb-6">
-          {language === 'bn'
-            ? 'আপনার প্রোফাইল, রক্তদানের রিমাইন্ডার এবং হিস্টোরি দেখতে লগইন করুন।'
+          {firebaseUser
+            ? language === 'bn'
+              ? 'আপনি গুগল অ্যাকাউন্টে লগইন আছেন। ড্যাশবোর্ড ব্যবহার করতে রক্তের গ্রুপ ও ঠিকানা যুক্ত করুন।'
+              : 'Add your blood group and location details to activate your donor dashboard.'
+            : language === 'bn'
+            ? 'আপনার প্রোফাইল, রক্তদানের রিমাইন্ডার এবং হিস্টোরি দেখতে গুগল দিয়ে লগইন করুন।'
             : 'Track your donation history, cooldown reminders, and donor certificate.'}
         </p>
         <button
-          onClick={() => setAuthModalOpen(true)}
+          onClick={() => {
+            setAuthModalTab(firebaseUser ? 'register' : 'login');
+            setAuthModalOpen(true);
+          }}
           className="rounded-xl bg-rose-600 px-6 py-2.5 text-xs font-bold text-white hover:bg-rose-700 transition-colors shadow-md shadow-rose-600/20"
         >
-          {language === 'bn' ? 'লগইন বা নিবন্ধন করুন' : 'Log In or Register'}
+          {firebaseUser
+            ? language === 'bn' ? 'প্রোফাইল তৈরি করুন' : 'Create Profile'
+            : language === 'bn' ? 'লগইন বা নিবন্ধন করুন' : 'Log In or Register'}
         </button>
       </div>
     );
@@ -89,9 +115,9 @@ export const DashboardView: React.FC = () => {
   // 90-day progress percentage
   const progressPercent = Math.min(100, Math.round((eligibility.daysPassed / 90) * 100));
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateProfile({
+    await updateProfile({
       name: editName,
       phone: editPhone,
       email: editEmail,
@@ -104,19 +130,19 @@ export const DashboardView: React.FC = () => {
     setIsEditing(false);
   };
 
-  const handleAddDonationSubmit = (e: React.FormEvent) => {
+  const handleAddDonationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!hospitalName) {
-      alert(language === 'bn' ? 'হাসপাতালের নাম দিন' : 'Hospital name is required');
+    if (!hospitalName.trim()) {
+      showToast(language === 'bn' ? 'হাসপাতালের নাম দিন' : 'Hospital name is required', 'error');
       return;
     }
-    addDonationRecord({
+    await addDonationRecord({
       donorId: currentUser.id,
       date: donationDate,
-      hospital: hospitalName,
-      recipientName: recipientName || (language === 'bn' ? 'অজ্ঞাত রোগী' : 'Patient'),
+      hospital: hospitalName.trim(),
+      recipientName: recipientName.trim() || (language === 'bn' ? 'অজ্ঞাত রোগী' : 'Patient'),
       units: Number(units) || 1,
-      notes: donationNotes,
+      notes: '',
     });
     setShowAddDonationModal(false);
     setHospitalName('');
@@ -441,32 +467,30 @@ export const DashboardView: React.FC = () => {
             </button>
           </div>
 
-          <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-            {/* Example seeded donation logs */}
-            <div className="py-3 flex items-start justify-between">
-              <div>
-                <p className="text-xs font-bold text-neutral-900 dark:text-white">
-                  ঢাকা মেডিকেল কলেজ হাসপাতাল (ডিএমসিএইচ)
-                </p>
-                <p className="text-[11px] text-neutral-500 mt-0.5">
-                  গ্রহীতা: সালমা বেগম • ১ ব্যাগ রক্ত • সিজারিয়ান অপারেশন
-                </p>
-              </div>
-              <span className="text-xs text-neutral-400 font-medium">১০ মে, ২০২৬</span>
+          {donationRecords.length === 0 ? (
+            <p className="text-xs text-neutral-500 py-8 text-center">
+              {language === 'bn'
+                ? 'এখনও কোনো রক্তদানের ইতিহাস সংরক্ষণ করা হয়নি। রক্তদান সম্পন্ন হলে উপরের বাটন থেকে যোগ করুন।'
+                : 'No donation records logged yet. Click above to log a donation.'}
+            </p>
+          ) : (
+            <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
+              {donationRecords.map(rec => (
+                <div key={rec.id} className="py-3 flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-bold text-neutral-900 dark:text-white">
+                      {rec.hospital}
+                    </p>
+                    <p className="text-[11px] text-neutral-500 mt-0.5">
+                      {language === 'bn' ? 'গ্রহীতা:' : 'Recipient:'} {rec.recipientName || (language === 'bn' ? 'রোগী' : 'Patient')} • {toBengaliNumber(rec.units)} {language === 'bn' ? 'ব্যাগ রক্ত' : 'bag(s)'}
+                      {rec.notes ? ` • ${rec.notes}` : ''}
+                    </p>
+                  </div>
+                  <span className="text-xs text-neutral-400 font-medium shrink-0">{rec.date}</span>
+                </div>
+              ))}
             </div>
-
-            <div className="py-3 flex items-start justify-between">
-              <div>
-                <p className="text-xs font-bold text-neutral-900 dark:text-white">
-                  বাংলাদেশ শিশু হাসপাতাল ও ইনস্টিটিউট
-                </p>
-                <p className="text-[11px] text-neutral-500 mt-0.5">
-                  গ্রহীতা: শিশু রোহান • ১ ব্যাগ রক্ত • থ্যালাসেমিয়া
-                </p>
-              </div>
-              <span className="text-xs text-neutral-400 font-medium">১৫ জানুয়ারি, ২০২৬</span>
-            </div>
-          </div>
+          )}
         </div>
       )}
 

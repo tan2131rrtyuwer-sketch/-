@@ -5,13 +5,13 @@ export type DonorBadge = 'platinum' | 'gold' | 'silver' | 'bronze';
 export interface Donor {
   id: string;
   name: string;
-  phone: string;
-  email: string;
+  phone?: string;
+  email?: string;
   bloodGroup: BloodGroup;
   division: string;
   district: string;
   upazila: string;
-  address: string;
+  address?: string;
   lastDonationDate: string; // YYYY-MM-DD
   isAvailable: boolean; // willing to donate now
   isVerified: boolean;
@@ -42,10 +42,19 @@ export interface BloodRequest {
   altPhone?: string;
   reason: string;
   createdAt: string;
+  updatedAt?: string;
   status: 'open' | 'fulfilled' | 'cancelled';
-  postedByUserId?: string;
+  postedByUserId: string;
   postedByName: string;
   isVerified: boolean;
+}
+
+export interface RequestComment {
+  id: string;
+  authorId: string;
+  name: string;
+  text: string;
+  createdAt: string;
 }
 
 export interface DonationRecord {
@@ -56,23 +65,27 @@ export interface DonationRecord {
   recipientName: string;
   units: number;
   notes?: string;
+  createdAt?: string;
 }
 
 export interface Hospital {
   id: string;
+  addedByUserId: string;
   name: string;
   nameEn: string;
   type: 'hospital' | 'blood_bank' | 'red_crescent' | 'quantum';
   district: string;
   address: string;
-  phone: string;
+  phone?: string;
   emergencyHotline: string;
   is24x7: boolean;
   services: string[];
+  createdAt?: string;
 }
 
 export interface SuccessStory {
   id: string;
+  authorId: string;
   patientName: string;
   donorName: string;
   bloodGroup: BloodGroup;
@@ -81,6 +94,8 @@ export interface SuccessStory {
   date: string;
   storyText: string;
   unitsGiven: number;
+  likes: number;
+  createdAt?: string;
 }
 
 export interface NotificationItem {
@@ -95,7 +110,9 @@ export interface NotificationItem {
 
 export interface ReportItem {
   id: string;
-  donorId: string;
+  reporterId: string;
+  reportedUserId: string;
+  donorId?: string;
   donorName: string;
   reportedByPhone: string;
   reason: string;

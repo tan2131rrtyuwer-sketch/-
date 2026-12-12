@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { BloodGroup, UrgencyLevel } from '../types';
 import { BANGLADESH_DIVISIONS } from '../data/bangladeshLocations';
-import { X, AlertTriangle, Building, Phone, Droplet, User, MapPin } from 'lucide-react';
+import { X, AlertTriangle, Droplet } from 'lucide-react';
 
 export const PostRequestModal: React.FC = () => {
   const {
@@ -10,8 +10,12 @@ export const PostRequestModal: React.FC = () => {
     setPostRequestModalOpen,
     postBloodRequest,
     currentUser,
+    firebaseUser,
     language,
     setActiveTab,
+    setAuthModalOpen,
+    setAuthModalTab,
+    showToast,
   } = useApp();
 
   const [patientName, setPatientName] = useState('');
@@ -23,43 +27,68 @@ export const PostRequestModal: React.FC = () => {
   const [district, setDistrict] = useState('ঢাকা');
   const [upazila, setUpazila] = useState('শাহবাগ');
   const [urgency, setUrgency] = useState<UrgencyLevel>('critical_today');
-  const [contactPhone, setContactPhone] = useState(currentUser ? currentUser.phone : '');
+  const [contactPhone, setContactPhone] = useState('');
   const [altPhone, setAltPhone] = useState('');
   const [reason, setReason] = useState('');
-  const [postedByName, setPostedByName] = useState(currentUser ? currentUser.name : '');
+  const [postedByName, setPostedByName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (postRequestModalOpen) {
+      if (currentUser?.phone && !contactPhone) setContactPhone(currentUser.phone);
+      const defaultName = currentUser?.name || firebaseUser?.displayName || '';
+      if (defaultName && !postedByName) setPostedByName(defaultName);
+    }
+  }, [postRequestModalOpen, currentUser, firebaseUser]);
 
   if (!postRequestModalOpen) return null;
 
   const currentDivisionData = BANGLADESH_DIVISIONS.find(d => d.division === division) || BANGLADESH_DIVISIONS[0];
   const currentDistrictData = currentDivisionData.districts.find(d => d.name === district) || currentDivisionData.districts[0];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!patientName || !hospitalName || !contactPhone) {
-      alert(language === 'bn' ? 'রোগীর নাম, হাসপাতাল এবং ফোন নম্বর দিন' : 'Please fill patient name, hospital, and phone');
+    if (!firebaseUser) {
+      setPostRequestModalOpen(false);
+      setAuthModalTab('login');
+      setAuthModalOpen(true);
+      showToast(language === 'bn' ? 'অনুরোধ পোস্ট করতে আগে গুগল লগইন করুন।' : 'Please sign in to post a blood request.', 'info');
+      return;
+    }
+    if (!patientName.trim() || !hospitalName.trim() || contactPhone.trim().length < 6) {
+      showToast(
+        language === 'bn' ? 'রোগীর নাম, হাসপাতাল এবং সঠিক ফোন নম্বর দিন' : 'Please enter patient name, hospital, and valid phone',
+        'error'
+      );
       return;
     }
 
     setIsSubmitting(true);
-    postBloodRequest({
-      patientName,
+    const created = await postBloodRequest({
+      patientName: patientName.trim(),
       bloodGroup,
       bagsNeeded: Number(bagsNeeded) || 1,
-      hospitalName,
-      hospitalAddress: hospitalAddress || `${hospitalName}, ${district}`,
+      hospitalName: hospitalName.trim(),
+      hospitalAddress: hospitalAddress.trim() || `${hospitalName.trim()}, ${district}`,
       district,
       upazila,
       urgency,
-      contactPhone,
-      altPhone,
-      reason: reason || (language === 'bn' ? 'জরুরি রক্তের প্রয়োজন।' : 'Urgent blood needed.'),
-      postedByName: postedByName || (language === 'bn' ? 'স্বজন' : 'Relative'),
+      contactPhone: contactPhone.trim(),
+      altPhone: altPhone.trim(),
+      reason: reason.trim() || (language === 'bn' ? 'জরুরি রক্তের প্রয়োজন।' : 'Urgent blood needed.'),
+      postedByName: postedByName.trim() || currentUser?.name || firebaseUser.displayName || 'স্বজন',
     });
 
     setIsSubmitting(false);
-    setPostRequestModalOpen(false);
-    setActiveTab('requests');
+    if (created) {
+      setPatientName('');
+      setHospitalName('');
+      setHospitalAddress('');
+      setAltPhone('');
+      setReason('');
+      setPostRequestModalOpen(false);
+      setActiveTab('requests');
+    }
   };
 
   return (

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { BloodGroup } from '../types';
+import { BloodGroup, RequestComment } from '../types';
 import { ALL_DISTRICTS } from '../data/bangladeshLocations';
 import { toBengaliNumber } from '../utils/translations';
+import { firestoreService } from '../services/firestoreService';
 import {
   Phone,
   CheckCircle2,
@@ -29,6 +30,10 @@ export const EmergencyRequestsView: React.FC = () => {
     language,
     setPostRequestModalOpen,
     currentUser,
+    firebaseUser,
+    isAdmin,
+    setAuthModalOpen,
+    setAuthModalTab,
     showToast,
   } = useApp();
 
@@ -36,15 +41,11 @@ export const EmergencyRequestsView: React.FC = () => {
   const [filterDistrict, setFilterDistrict] = useState<string>('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'open' | 'fulfilled'>('open');
 
-  // Interactive community comments for coordinating blood donations
+  // Interactive community comments backed by Firestore
   const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
-  const [postComments, setPostComments] = useState<Record<string, Array<{ id: string; name: string; text: string; time: string }>>>({
-    'req-1': [
-      { id: 'c1', name: 'মোঃ রাশেদুল ইসলাম', text: 'আমি কুর্মিটোলা হাসপাতালের কাছাকাছি আছি, রক্তের জন্য ০১৭xxxxxxxx এ নক দিন।', time: '২৫ মিনিট আগে' },
-      { id: 'c2', name: 'তানভীর হাসান', text: 'আল্লাহ দ্রুত সুস্থতা দান করুন। ডোনার গ্রুপের সবাইকে জানিয়েছি।', time: '১০ মিনিট আগে' }
-    ]
-  });
+  const [postComments, setPostComments] = useState<Record<string, RequestComment[]>>({});
+  const [loadingComments, setLoadingComments] = useState<Record<string, boolean>>({});
 
   const bloodGroups: (BloodGroup | 'ALL')[] = ['ALL', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -55,23 +56,42 @@ export const EmergencyRequestsView: React.FC = () => {
     return true;
   });
 
-  const handleAddComment = (reqId: string) => {
+  const handleToggleComments = async (reqId: string) => {
+    const willOpen = !openComments[reqId];
+    setOpenComments(prev => ({ ...prev, [reqId]: willOpen }));
+    if (willOpen && !postComments[reqId]) {
+      setLoadingComments(prev => ({ ...prev, [reqId]: true }));
+      const list = await firestoreService.listRequestComments(reqId).catch(() => []);
+      setPostComments(prev => ({ ...prev, [reqId]: list }));
+      setLoadingComments(prev => ({ ...prev, [reqId]: false }));
+    }
+  };
+
+  const handleAddComment = async (reqId: string) => {
     const text = commentInputs[reqId]?.trim();
     if (!text) return;
-    const authorName = currentUser?.name || (language === 'bn' ? 'স্বেচ্ছাসেবী রক্তদাতা' : 'Volunteer Donor');
-    const newComment = {
-      id: Date.now().toString(),
-      name: authorName,
-      text,
-      time: language === 'bn' ? 'এইমাত্র' : 'Just now'
-    };
-    setPostComments(prev => ({
-      ...prev,
-      [reqId]: [...(prev[reqId] || []), newComment]
-    }));
-    setCommentInputs(prev => ({ ...prev, [reqId]: '' }));
-    setOpenComments(prev => ({ ...prev, [reqId]: true }));
-    showToast(language === 'bn' ? 'আপনার মন্তব্য ও সহায়তা বার্তা যুক্ত হয়েছে।' : 'Your comment was posted.');
+    if (!firebaseUser) {
+      setAuthModalTab('login');
+      setAuthModalOpen(true);
+      showToast(language === 'bn' ? 'মন্তব্য করতে আগে গুগল লগইন করুন।' : 'Sign in to post a comment.', 'info');
+      return;
+    }
+    const authorName =
+      currentUser?.name ||
+      firebaseUser.displayName ||
+      (language === 'bn' ? 'স্বেচ্ছাসেবী রক্তদাতা' : 'Volunteer Donor');
+    try {
+      const saved = await firestoreService.addRequestComment(reqId, authorName, text);
+      setPostComments(prev => ({
+        ...prev,
+        [reqId]: [...(prev[reqId] || []), saved],
+      }));
+      setCommentInputs(prev => ({ ...prev, [reqId]: '' }));
+      setOpenComments(prev => ({ ...prev, [reqId]: true }));
+      showToast(language === 'bn' ? 'আপনার মন্তব্য ও সহায়তা বার্তা যুক্ত হয়েছে।' : 'Your comment was posted.');
+    } catch {
+      showToast(language === 'bn' ? 'মন্তব্য যুক্ত করা যায়নি।' : 'Failed to post comment.', 'error');
+    }
   };
 
   const handleWhatsAppShare = (req: any) => {
@@ -271,13 +291,13 @@ export const EmergencyRequestsView: React.FC = () => {
                       </h2>
 
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        পোস্ট করেছেন: <strong className="text-slate-700 dark:text-slate-300">{req.postedByName}</strong> • {req.createdAt}
+                        পোস্ট করেছেন: <strong className="text-slate-700 dark:text-slate-300">{req.postedByName}</strong> • {req.createdAt?.split('T')[0]}
                       </p>
                     </div>
                   </div>
 
-                  {/* Status Toggle Button (if owner/admin) */}
-                  {!isFulfilled && (
+                  {/* Status Toggle Button (owner/admin only) */}
+                  {!isFulfilled && (firebaseUser?.uid === req.postedByUserId || isAdmin) && (
                     <button
                       onClick={() => markRequestFulfilled(req.id)}
                       className="self-start sm:self-auto text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5"
@@ -366,11 +386,14 @@ export const EmergencyRequestsView: React.FC = () => {
 
                   {/* Comment / Coordination Toggle */}
                   <button
-                    onClick={() => setOpenComments(prev => ({ ...prev, [req.id]: !prev[req.id] }))}
+                    onClick={() => handleToggleComments(req.id)}
                     className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1"
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
-                    <span>সহায়তা বার্তা ({comments.length})</span>
+                    <span>
+                      {language === 'bn' ? 'সহায়তা বার্তা' : 'Comments'}
+                      {postComments[req.id] ? ` (${comments.length})` : ''}
+                    </span>
                   </button>
                 </div>
 
@@ -381,7 +404,9 @@ export const EmergencyRequestsView: React.FC = () => {
                       💬 ডোনারদের সহায়তা ও যোগাযোগের বার্তা:
                     </span>
 
-                    {comments.length === 0 ? (
+                    {loadingComments[req.id] ? (
+                      <p className="text-xs text-slate-500">বার্তা লোড হচ্ছে...</p>
+                    ) : comments.length === 0 ? (
                       <p className="text-xs text-slate-500 italic">এখনও কোনো বার্তা দেওয়া হয়নি। আপনি যদি রক্ত দিতে সক্ষম হন, নিচে লিখুন।</p>
                     ) : (
                       <div className="space-y-2">
@@ -389,7 +414,7 @@ export const EmergencyRequestsView: React.FC = () => {
                           <div key={c.id} className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
                             <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[10px]">
                               <strong className="text-slate-900 dark:text-white font-bold">{c.name}</strong>
-                              <span>{c.time}</span>
+                              <span>{new Date(c.createdAt).toLocaleDateString(language === 'bn' ? 'bn-BD' : 'en-US')}</span>
                             </div>
                             <p className="mt-1 text-slate-700 dark:text-slate-200">{c.text}</p>
                           </div>

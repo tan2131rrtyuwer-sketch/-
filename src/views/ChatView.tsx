@@ -42,12 +42,15 @@ export const ChatView: React.FC = () => {
     setActiveChatPartner,
     showToast,
     donors,
+    setAuthModalOpen,
+    setAuthModalTab,
   } = useApp();
 
   const currentUserId = firebaseUser?.uid;
   const currentUserName = currentUser?.name || firebaseUser?.displayName || 'রক্তবন্ধু ইউজার';
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [partnerProfiles, setPartnerProfiles] = useState<Record<string, ChatUser>>({});
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [activePartnerProfile, setActivePartnerProfile] = useState<ChatUser | null>(activeChatPartner);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -84,19 +87,35 @@ export const ChatView: React.FC = () => {
     }
   }, [currentUserId, currentUser]);
 
-  // Subscribe to real-time conversations list
+  // Subscribe to real-time conversations list & fetch missing partner profiles
   useEffect(() => {
     if (!currentUserId) {
       setConversations([]);
       return;
     }
 
-    const unsubscribe = chatService.subscribeToConversations(currentUserId, convList => {
+    const unsubscribe = chatService.subscribeToConversations(currentUserId, async convList => {
       setConversations(convList);
+      const missingIds = convList
+        .map(c => c.participantIds.find(id => id !== currentUserId) || '')
+        .filter(pid => pid && !donors.some(d => d.id === pid) && !partnerProfiles[pid]);
+
+      if (missingIds.length > 0) {
+        const fetched = await Promise.all(
+          missingIds.map(pid => chatService.getUserProfile(pid).catch(() => null))
+        );
+        const nextMap: Record<string, ChatUser> = {};
+        fetched.forEach(u => {
+          if (u?.userId) nextMap[u.userId] = u;
+        });
+        if (Object.keys(nextMap).length > 0) {
+          setPartnerProfiles(prev => ({ ...prev, ...nextMap }));
+        }
+      }
     });
 
     return () => unsubscribe();
-  }, [currentUserId]);
+  }, [currentUserId, donors]);
 
   // Handle activeChatPartner passed from donor card
   useEffect(() => {
@@ -301,6 +320,33 @@ export const ChatView: React.FC = () => {
     });
   };
 
+  if (!firebaseUser) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-20 text-center space-y-4">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 shadow-sm">
+          <MessageSquare className="h-8 w-8" />
+        </div>
+        <h2 className="text-xl font-black text-slate-900 dark:text-white">
+          {language === 'bn' ? 'রিয়েল-টাইম চ্যাট করতে লগইন করুন' : 'Sign in to use Real-Time Chat'}
+        </h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          {language === 'bn'
+            ? 'সুরক্ষিত ও ব্যক্তিগতভাবে রক্তদাতাদের সাথে চ্যাট করতে অনুগ্রহ করে আপনার গুগল অ্যাকাউন্ট দিয়ে লগইন করুন।'
+            : 'Please sign in with Google to send and receive real-time private messages.'}
+        </p>
+        <button
+          onClick={() => {
+            setAuthModalTab('login');
+            setAuthModalOpen(true);
+          }}
+          className="rounded-full bg-rose-600 hover:bg-rose-700 text-white px-6 py-2.5 text-xs font-bold shadow-md transition-colors"
+        >
+          {language === 'bn' ? 'গুগল দিয়ে লগইন করুন' : 'Sign in with Google'}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-2 sm:px-6 lg:px-8 py-3 sm:py-6">
       <div className="h-[calc(100vh-145px)] sm:h-[calc(100vh-160px)] min-h-[500px] rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl overflow-hidden flex flex-col md:flex-row">
@@ -422,7 +468,7 @@ export const ChatView: React.FC = () => {
               ) : (
                 conversations.map(conv => {
                   const partnerId = conv.participantIds.find(id => id !== currentUserId) || '';
-                  const partnerDonor = donors.find(d => d.id === partnerId);
+                  const partnerDonor = donors.find(d => d.id === partnerId) || partnerProfiles[partnerId];
                   const partnerName = partnerDonor?.name || (language === 'bn' ? 'রক্তবন্ধু স্বেচ্ছাসেবী' : 'Blood Donor');
                   const partnerBlood = partnerDonor?.bloodGroup || '🩸';
                   const partnerDistrict = partnerDonor?.district || 'বাংলাদেশ';

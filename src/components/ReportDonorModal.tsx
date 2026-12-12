@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { X, ShieldAlert, Flag } from 'lucide-react';
 
 export const ReportDonorModal: React.FC = () => {
-  const { reportModalDonor, setReportModalDonor, reportDonor, language } = useApp();
+  const { reportModalDonor, setReportModalDonor, reportDonor, firebaseUser, language, setAuthModalOpen, setAuthModalTab } = useApp();
 
   const [reason, setReason] = useState('নম্বর বন্ধ বা ভুল তথ্য');
   const [details, setDetails] = useState('');
@@ -12,9 +12,16 @@ export const ReportDonorModal: React.FC = () => {
 
   if (!reportModalDonor) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    reportDonor({
+    if (!firebaseUser) {
+      setReportModalDonor(null);
+      setAuthModalTab('login');
+      setAuthModalOpen(true);
+      return;
+    }
+    await reportDonor({
+      reportedUserId: reportModalDonor.id,
       donorId: reportModalDonor.id,
       donorName: reportModalDonor.name,
       reportedByPhone: myPhone || 'গোপনীয়',
@@ -24,6 +31,7 @@ export const ReportDonorModal: React.FC = () => {
     setSubmitted(true);
     setTimeout(() => {
       setSubmitted(false);
+      setDetails('');
       setReportModalDonor(null);
     }, 1500);
   };

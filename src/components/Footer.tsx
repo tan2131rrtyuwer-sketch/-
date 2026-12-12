@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Droplet, PhoneCall, ShieldCheck, Heart } from 'lucide-react';
+import { Droplet, ShieldCheck, Heart } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   const { language, setActiveTab } = useApp();
@@ -24,20 +24,17 @@ export const Footer: React.FC = () => {
                 ? 'একটি অলাভজনক সামাজিক উদ্যোগ। জরুরি সময়ে রক্তের সংকট মেটাতে এবং স্বেচ্ছায় রক্তদানে মানুষকে উৎসাহিত করতে আমরা প্রতিশ্রুতিবদ্ধ।'
                 : 'A humanitarian voluntary blood donation initiative in Bangladesh connecting life-saving donors with urgent patients.'}
             </p>
-            <div className="flex items-center gap-2 pt-2 text-xs text-rose-400">
-              <PhoneCall className="h-4 w-4" />
-              <span className="font-semibold">হটলাইন: 01712-475286 (২৪/৭)</span>
-            </div>
             <div className="pt-2">
-              <a
-                href="https://facebook.com"
-                target="_blank"
-                rel="noreferrer"
+              <button
+                onClick={() => {
+                  setActiveTab('stories');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
                 className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors border border-slate-700"
               >
                 <Heart className="h-3.5 w-3.5 text-rose-500 fill-rose-500" />
                 <span>{language === 'bn' ? 'রক্তদাতা স্বেচ্ছাসেবক কমিউনিটি' : 'Volunteer Community'}</span>
-              </a>
+              </button>
             </div>
           </div>
 

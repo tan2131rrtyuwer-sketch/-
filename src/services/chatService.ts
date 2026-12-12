@@ -25,20 +25,30 @@ export const chatService = {
     const path = `users/${user.userId}`;
     try {
       const userRef = doc(db, 'users', user.userId);
-      const dataToSave = {
-        userId: user.userId,
-        name: user.name || 'Anonymous User',
+      const existing = await getDoc(userRef);
+      const now = new Date().toISOString();
+      const baseFields = {
+        name: (user.name || 'রক্তবন্ধু ব্যবহারকারী').substring(0, 100),
         bloodGroup: user.bloodGroup || 'O+',
-        district: user.district || 'ঢাকা',
-        upazila: user.upazila || '',
-        avatarUrl: user.avatarUrl || '',
+        district: (user.district || 'ঢাকা').substring(0, 50),
+        upazila: (user.upazila || '').substring(0, 50),
+        avatarUrl: (user.avatarUrl || '').substring(0, 500),
         isAvailable: user.isAvailable !== false,
         isOnline: true,
-        lastSeen: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        createdAt: user.createdAt || new Date().toISOString(),
+        lastSeen: now,
+        updatedAt: now,
       };
-      await setDoc(userRef, dataToSave, { merge: true });
+      if (!existing.exists()) {
+        await setDoc(userRef, {
+          userId: user.userId,
+          ...baseFields,
+          isBlocked: false,
+          reportCount: 0,
+          createdAt: user.createdAt || now,
+        });
+      } else {
+        await updateDoc(userRef, baseFields);
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
@@ -370,6 +380,7 @@ export const chatService = {
         reportedUserId: reportData.reportedUserId,
         reason: reportData.reason.substring(0, 200),
         details: (reportData.details || '').substring(0, 1000),
+        status: 'pending',
         createdAt: new Date().toISOString(),
       });
     } catch (error) {

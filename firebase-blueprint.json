@@ -2,22 +2,169 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Public user profile and blood donor identity for chat discovery",
+      "description": "Public blood donor profile for discovery and chat",
       "type": "object",
       "properties": {
         "userId": { "type": "string", "maxLength": 128 },
         "name": { "type": "string", "maxLength": 100 },
-        "bloodGroup": { "type": "string", "maxLength": 10 },
+        "bloodGroup": {
+          "type": "string",
+          "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
+          "maxLength": 10
+        },
+        "division": { "type": "string", "maxLength": 50 },
         "district": { "type": "string", "maxLength": 50 },
         "upazila": { "type": "string", "maxLength": 50 },
         "avatarUrl": { "type": "string", "maxLength": 500 },
+        "bio": { "type": "string", "maxLength": 300 },
+        "lastDonationDate": { "type": "string", "maxLength": 20 },
         "isAvailable": { "type": "boolean" },
         "isOnline": { "type": "boolean" },
+        "isVerified": { "type": "boolean" },
+        "isBlocked": { "type": "boolean" },
+        "totalDonations": { "type": "integer" },
+        "reportCount": { "type": "integer" },
+        "badge": {
+          "type": "string",
+          "enum": ["bronze", "silver", "gold", "platinum"],
+          "maxLength": 20
+        },
+        "joinedDate": { "type": "string", "maxLength": 30 },
         "lastSeen": { "type": "string", "maxLength": 60 },
         "createdAt": { "type": "string", "maxLength": 60 },
         "updatedAt": { "type": "string", "maxLength": 60 }
       },
       "required": ["userId", "name", "bloodGroup", "district"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Private PII belonging strictly to the user (phone, email, street address)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 150 },
+        "address": { "type": "string", "maxLength": 300 },
+        "gender": { "type": "string", "enum": ["male", "female", "other"], "maxLength": 20 },
+        "age": { "type": "integer" },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["userId"]
+    },
+    "DonationRecord": {
+      "title": "DonationRecord",
+      "description": "Individual blood donation history record logged by a donor",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "donorId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 20 },
+        "hospital": { "type": "string", "maxLength": 200 },
+        "recipientName": { "type": "string", "maxLength": 100 },
+        "units": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["donorId", "date", "hospital", "units"]
+    },
+    "BloodRequest": {
+      "title": "BloodRequest",
+      "description": "Urgent blood donation request posted by a patient or attendant",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "patientName": { "type": "string", "maxLength": 100 },
+        "bloodGroup": {
+          "type": "string",
+          "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
+          "maxLength": 10
+        },
+        "bagsNeeded": { "type": "integer" },
+        "hospitalName": { "type": "string", "maxLength": 200 },
+        "hospitalAddress": { "type": "string", "maxLength": 300 },
+        "district": { "type": "string", "maxLength": 50 },
+        "upazila": { "type": "string", "maxLength": 50 },
+        "urgency": {
+          "type": "string",
+          "enum": ["critical_today", "within_24h", "normal"],
+          "maxLength": 30
+        },
+        "contactPhone": { "type": "string", "maxLength": 30 },
+        "altPhone": { "type": "string", "maxLength": 30 },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "status": {
+          "type": "string",
+          "enum": ["open", "fulfilled", "cancelled"],
+          "maxLength": 20
+        },
+        "postedByUserId": { "type": "string", "maxLength": 128 },
+        "postedByName": { "type": "string", "maxLength": 100 },
+        "isVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["patientName", "bloodGroup", "bagsNeeded", "hospitalName", "district", "urgency", "contactPhone", "status", "postedByUserId"]
+    },
+    "RequestComment": {
+      "title": "RequestComment",
+      "description": "Volunteer response comment on a blood request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "text": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["authorId", "name", "text"]
+    },
+    "SuccessStory": {
+      "title": "SuccessStory",
+      "description": "Real blood donation success story shared by community members",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "patientName": { "type": "string", "maxLength": 100 },
+        "donorName": { "type": "string", "maxLength": 100 },
+        "bloodGroup": {
+          "type": "string",
+          "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
+          "maxLength": 10
+        },
+        "hospital": { "type": "string", "maxLength": 200 },
+        "district": { "type": "string", "maxLength": 50 },
+        "date": { "type": "string", "maxLength": 50 },
+        "storyText": { "type": "string", "maxLength": 2000 },
+        "unitsGiven": { "type": "integer" },
+        "likes": { "type": "integer" },
+        "createdAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["authorId", "patientName", "donorName", "bloodGroup", "hospital", "storyText"]
+    },
+    "Hospital": {
+      "title": "Hospital",
+      "description": "Hospital or blood bank directory entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "addedByUserId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "nameEn": { "type": "string", "maxLength": 200 },
+        "type": {
+          "type": "string",
+          "enum": ["hospital", "blood_bank", "red_crescent", "quantum"],
+          "maxLength": 30
+        },
+        "district": { "type": "string", "maxLength": 50 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "emergencyHotline": { "type": "string", "maxLength": 50 },
+        "is24x7": { "type": "boolean" },
+        "services": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["addedByUserId", "name", "district", "address", "emergencyHotline"]
     },
     "Conversation": {
       "title": "Conversation",
@@ -63,8 +210,11 @@
         "id": { "type": "string", "maxLength": 128 },
         "reporterId": { "type": "string", "maxLength": 128 },
         "reportedUserId": { "type": "string", "maxLength": 128 },
+        "donorName": { "type": "string", "maxLength": 100 },
+        "reportedByPhone": { "type": "string", "maxLength": 30 },
         "reason": { "type": "string", "maxLength": 200 },
         "details": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "resolved", "dismissed"], "maxLength": 20 },
         "createdAt": { "type": "string", "maxLength": 60 }
       },
       "required": ["reporterId", "reportedUserId", "reason"]
@@ -73,11 +223,35 @@
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "Public profile of users and donors"
+      "description": "Public profile of registered donors (non-PII)"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": "UserPrivateInfo",
+      "description": "Private PII (phone, email, address) strictly isolated to profile owner and admin"
+    },
+    "/users/{userId}/donations/{donationId}": {
+      "schema": "DonationRecord",
+      "description": "Personal blood donation history records"
+    },
+    "/blood_requests/{requestId}": {
+      "schema": "BloodRequest",
+      "description": "Public emergency blood requests board"
+    },
+    "/blood_requests/{requestId}/comments/{commentId}": {
+      "schema": "RequestComment",
+      "description": "Volunteer coordination comments on blood requests"
+    },
+    "/stories/{storyId}": {
+      "schema": "SuccessStory",
+      "description": "Community blood donation success stories"
+    },
+    "/hospitals/{hospitalId}": {
+      "schema": "Hospital",
+      "description": "Hospital and blood bank directory entries"
     },
     "/conversations/{conversationId}": {
       "schema": "Conversation",
-      "description": "Metadata for 1-to-1 conversations"
+      "description": "Metadata for 1-to-1 private conversations"
     },
     "/conversations/{conversationId}/messages/{messageId}": {
       "schema": "Message",

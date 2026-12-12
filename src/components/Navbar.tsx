@@ -29,10 +29,9 @@ export const Navbar: React.FC = () => {
     darkMode,
     toggleDarkMode,
     currentUser,
+    firebaseUser,
     logoutUser,
     isAdmin,
-    loginAsAdmin,
-    logoutAdmin,
     notifications,
     markNotificationRead,
     clearNotifications,
@@ -41,7 +40,6 @@ export const Navbar: React.FC = () => {
     setPostRequestModalOpen,
     navigateToSearchWithFilters,
     totalChatUnreadCount,
-    loginWithGoogle,
   } = useApp();
 
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
@@ -252,14 +250,14 @@ export const Navbar: React.FC = () => {
             </button>
 
             {/* User Profile / Login */}
-            {currentUser ? (
+            {currentUser || firebaseUser ? (
               <div className="relative">
                 <button
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
                   className="flex items-center gap-1.5 rounded-full p-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-600 text-white font-black text-xs shadow-xs">
-                    {currentUser.bloodGroup}
+                    {currentUser ? currentUser.bloodGroup : (firebaseUser?.displayName?.[0]?.toUpperCase() || 'U')}
                   </div>
                   <ChevronDown className="h-3 w-3 text-slate-500" />
                 </button>
@@ -268,12 +266,27 @@ export const Navbar: React.FC = () => {
                   <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-slate-800 dark:bg-slate-900 z-50">
                     <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
                       <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                        {currentUser.name}
+                        {currentUser?.name || firebaseUser?.displayName || 'রক্তবন্ধু ব্যবহারকারী'}
                       </p>
-                      <p className="text-[11px] text-slate-500">{currentUser.phone}</p>
-                      <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold">
-                        {currentUser.bloodGroup} রক্তদাতা
-                      </span>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {currentUser?.phone || firebaseUser?.email || ''}
+                      </p>
+                      {currentUser ? (
+                        <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold">
+                          {currentUser.bloodGroup} রক্তদাতা
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setUserDropdownOpen(false);
+                            setAuthModalTab('register');
+                            setAuthModalOpen(true);
+                          }}
+                          className="mt-1.5 text-[11px] font-bold text-rose-600 hover:underline"
+                        >
+                          {language === 'bn' ? '+ ডোনার প্রোফাইল সম্পূর্ণ করুন' : '+ Complete Donor Profile'}
+                        </button>
+                      )}
                     </div>
                     <div className="py-1">
                       <button
@@ -287,21 +300,18 @@ export const Navbar: React.FC = () => {
                         <span>{language === 'bn' ? 'আমার প্রোফাইল ও ড্যাশবোর্ড' : 'My Dashboard'}</span>
                       </button>
 
-                      <button
-                        onClick={() => {
-                          if (isAdmin) {
-                            logoutAdmin();
-                          } else {
-                            loginAsAdmin();
+                      {isAdmin && (
+                        <button
+                          onClick={() => {
                             setActiveTab('admin');
-                          }
-                          setUserDropdownOpen(false);
-                        }}
-                        className="w-full text-left px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl flex items-center gap-2"
-                      >
-                        <Shield className="h-3.5 w-3.5 text-slate-500" />
-                        <span>{isAdmin ? (language === 'bn' ? 'অ্যাডমিন থেকে প্রস্থান' : 'Exit Admin') : (language === 'bn' ? 'অ্যাডমিন মোড' : 'Admin Console')}</span>
-                      </button>
+                            setUserDropdownOpen(false);
+                          }}
+                          className="w-full text-left px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 rounded-xl flex items-center gap-2"
+                        >
+                          <Shield className="h-3.5 w-3.5 text-amber-500" />
+                          <span>{language === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Console'}</span>
+                        </button>
+                      )}
 
                       <button
                         onClick={() => {

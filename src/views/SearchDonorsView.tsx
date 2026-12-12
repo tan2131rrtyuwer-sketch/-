@@ -110,7 +110,7 @@ export const SearchDonorsView: React.FC = () => {
           const q = trimmedQuery.toLowerCase();
           const matchesBlood = donor.bloodGroup.toLowerCase().includes(q);
           const matchesName = donor.name.toLowerCase().includes(q);
-          const matchesPhone = donor.phone.includes(q);
+          const matchesPhone = donor.phone ? donor.phone.includes(q) : false;
           const matchesDistrict = donor.district.toLowerCase().includes(q);
           const matchesUpazila = donor.upazila.toLowerCase().includes(q);
           if (!matchesBlood && !matchesName && !matchesPhone && !matchesDistrict && !matchesUpazila) {
@@ -162,13 +162,14 @@ export const SearchDonorsView: React.FC = () => {
   };
 
   const getWhatsAppLink = (donor: Donor) => {
-    const text = `আসসালামু আলাইকুম ${donor.name} ভাই। রক্তবন্ধু প্ল্যাটফর্ম থেকে আপনার ${donor.bloodGroup} রক্তের তথ্য পেয়ে যোগাযোগ করছি। জরুরি প্রয়োজনে আপনার সাথে কি কথা বলা যাবে?`;
-    return `https://api.whatsapp.com/send?phone=88${donor.phone.replace(/[^0-9]/g, '')}&text=${encodeURIComponent(text)}`;
+    const cleanNum = (donor.phone || '').replace(/[^0-9]/g, '');
+    const text = `আসসালামু আলাইকুম ${donor.name}। রক্তবন্ধু প্ল্যাটফর্ম থেকে আপনার ${donor.bloodGroup} রক্তের তথ্য পেয়ে যোগাযোগ করছি। জরুরি প্রয়োজনে আপনার সাথে কি কথা বলা যাবে?`;
+    return `https://api.whatsapp.com/send?phone=88${cleanNum}&text=${encodeURIComponent(text)}`;
   };
 
   const getSmsLink = (donor: Donor) => {
-    const text = `আসসালামু আলাইকুম ${donor.name} ভাই। রক্তবন্ধুতে আপনার ${donor.bloodGroup} রক্তদাতা প্রোফাইল দেখে যোগাযোগ করছি।`;
-    return `sms:${donor.phone}?body=${encodeURIComponent(text)}`;
+    const text = `আসসালামু আলাইকুম ${donor.name}। রক্তবন্ধুতে আপনার ${donor.bloodGroup} রক্তদাতা প্রোফাইল দেখে যোগাযোগ করছি।`;
+    return `sms:${donor.phone || ''}?body=${encodeURIComponent(text)}`;
   };
 
   return (
@@ -485,20 +486,22 @@ export const SearchDonorsView: React.FC = () => {
                         </div>
                         <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
                           <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                          <span>{donor.upazila}, {donor.district}</span>
+                          <span>{donor.upazila ? `${donor.upazila}, ` : ''}{donor.district}</span>
                         </p>
-                        <div className="flex items-center gap-1.5 mt-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          <Phone className="h-3 w-3 text-rose-600" />
-                          <span className="tabular-nums">{donor.phone}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyPhone(donor.phone, donor.name)}
-                            className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-rose-600 transition-colors"
-                            title={language === 'bn' ? 'নম্বর কপি করুন' : 'Copy phone number'}
-                          >
-                            <Copy className="h-3 w-3" />
-                          </button>
-                        </div>
+                        {donor.phone && (
+                          <div className="flex items-center gap-1.5 mt-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            <Phone className="h-3 w-3 text-rose-600" />
+                            <span className="tabular-nums">{donor.phone}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyPhone(donor.phone!, donor.name)}
+                              className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-rose-600 transition-colors"
+                              title={language === 'bn' ? 'নম্বর কপি করুন' : 'Copy phone number'}
+                            >
+                              <Copy className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -564,53 +567,57 @@ export const SearchDonorsView: React.FC = () => {
                   )}
                 </div>
 
-                {/* Card Actions: Call, WhatsApp, SMS, Certificate */}
+                {/* Card Actions: Chat, Call, WhatsApp, SMS, Certificate */}
                 <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 flex-wrap">
-                  <a
-                    href={`tel:${donor.phone}`}
-                    className="flex-1 min-w-[90px] flex items-center justify-center gap-1.5 rounded-full bg-rose-600 py-2.5 px-3 text-xs font-bold text-white hover:bg-rose-700 active:scale-95 transition-all shadow-xs"
-                  >
-                    <Phone className="h-3.5 w-3.5" />
-                    <span>{language === 'bn' ? 'কল' : 'Call'}</span>
-                  </a>
-
                   <button
                     type="button"
                     onClick={() => startChatWithDonor(donor)}
-                    className="flex items-center justify-center gap-1.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 py-2.5 px-3.5 text-xs font-bold transition-all shadow-xs"
+                    className="flex-1 min-w-[110px] flex items-center justify-center gap-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white py-2.5 px-3.5 text-xs font-bold transition-all shadow-xs active:scale-95"
                     title={language === 'bn' ? 'সরাসরি প্রাইভেট চ্যাট শুরু করুন' : 'Start direct chat'}
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
-                    <span>{language === 'bn' ? 'চ্যাট' : 'Chat'}</span>
+                    <span>{language === 'bn' ? 'সরাসরি চ্যাট' : 'Direct Chat'}</span>
                   </button>
 
-                  <a
-                    href={getWhatsAppLink(donor)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 py-2.5 px-3 text-xs font-bold text-white transition-colors shadow-xs"
-                    title="হোয়াটসঅ্যাপে যোগাযোগ করুন"
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    <span className="text-xs">{language === 'bn' ? 'হোয়াটসঅ্যাপ' : 'WhatsApp'}</span>
-                  </a>
+                  {donor.phone && (
+                    <>
+                      <a
+                        href={`tel:${donor.phone}`}
+                        className="flex items-center justify-center gap-1.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 py-2.5 px-3 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all shadow-xs"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        <span>{language === 'bn' ? 'কল' : 'Call'}</span>
+                      </a>
 
-                  <a
-                    href={getSmsLink(donor)}
-                    className="p-2.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                    title={language === 'bn' ? 'সরাসরি এসএমএস পাঠান' : 'Send SMS'}
-                  >
-                    <MessageSquare className="h-4 w-4 text-emerald-600" />
-                  </a>
+                      <a
+                        href={getWhatsAppLink(donor)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 py-2.5 px-3 text-xs font-bold text-white transition-colors shadow-xs"
+                        title="হোয়াটসঅ্যাপে যোগাযোগ করুন"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        <span className="text-xs">{language === 'bn' ? 'হোয়াটসঅ্যাপ' : 'WhatsApp'}</span>
+                      </a>
 
-                  <button
-                    type="button"
-                    onClick={() => handleCopyPhone(donor.phone, donor.name)}
-                    className="p-2.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                    title={language === 'bn' ? 'মোবাইল নম্বর কপি করুন' : 'Copy phone number'}
-                  >
-                    <Copy className="h-4 w-4 text-rose-600" />
-                  </button>
+                      <a
+                        href={getSmsLink(donor)}
+                        className="p-2.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        title={language === 'bn' ? 'সরাসরি এসএমএস পাঠান' : 'Send SMS'}
+                      >
+                        <MessageSquare className="h-4 w-4 text-emerald-600" />
+                      </a>
+
+                      <button
+                        type="button"
+                        onClick={() => handleCopyPhone(donor.phone!, donor.name)}
+                        className="p-2.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        title={language === 'bn' ? 'মোবাইল নম্বর কপি করুন' : 'Copy phone number'}
+                      >
+                        <Copy className="h-4 w-4 text-rose-600" />
+                      </button>
+                    </>
+                  )}
 
                   <button
                     type="button"

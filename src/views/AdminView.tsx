@@ -25,11 +25,14 @@ export const AdminView: React.FC = () => {
     deleteRequest,
     markRequestFulfilled,
     language,
-    logoutAdmin,
+    isAdmin,
+    setActiveTab,
   } = useApp();
 
   const [activeAdminTab, setActiveAdminTab] = useState<'users' | 'requests' | 'reports'>('users');
   const [userSearch, setUserSearch] = useState('');
+
+  if (!isAdmin) return null;
 
   const totalDonors = donors.length;
   const activeRequests = requests.filter(r => r.status === 'open').length;
@@ -39,7 +42,11 @@ export const AdminView: React.FC = () => {
   const filteredUsers = donors.filter(d => {
     if (!userSearch) return true;
     const q = userSearch.toLowerCase();
-    return d.name.toLowerCase().includes(q) || d.phone.includes(q) || d.district.toLowerCase().includes(q);
+    return (
+      d.name.toLowerCase().includes(q) ||
+      (d.phone || '').includes(q) ||
+      d.district.toLowerCase().includes(q)
+    );
   });
 
   return (
@@ -63,10 +70,10 @@ export const AdminView: React.FC = () => {
         </div>
 
         <button
-          onClick={logoutAdmin}
+          onClick={() => setActiveTab('home')}
           className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-4 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 self-start sm:self-auto"
         >
-          {language === 'bn' ? 'অ্যাডমিন থেকে বের হন' : 'Exit Admin'}
+          {language === 'bn' ? 'হোমে ফিরে যান' : 'Back to Home'}
         </button>
       </div>
 
@@ -170,7 +177,7 @@ export const AdminView: React.FC = () => {
                   <tr key={u.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/40">
                     <td className="px-3 py-2.5">
                       <p className="font-bold text-neutral-900 dark:text-white">{u.name}</p>
-                      <p className="text-[11px] text-neutral-500">{u.phone}</p>
+                      <p className="text-[11px] text-neutral-500">{u.phone || 'সুরক্ষিত'}</p>
                     </td>
                     <td className="px-3 py-2.5">
                       <span className="font-bold text-rose-600 dark:text-rose-400">{u.bloodGroup}</span>

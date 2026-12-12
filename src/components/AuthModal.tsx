@@ -1,37 +1,29 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { BloodGroup } from '../types';
 import { BANGLADESH_DIVISIONS } from '../data/bangladeshLocations';
-import { X, CheckCircle, ShieldCheck, ArrowRight, ArrowLeft, KeyRound, Phone, User as UserIcon, Mail, MapPin, Droplet, Lock } from 'lucide-react';
+import { X, ShieldCheck, ArrowRight, ArrowLeft, Phone, User as UserIcon, Mail } from 'lucide-react';
 
 export const AuthModal: React.FC = () => {
   const {
     authModalOpen,
     setAuthModalOpen,
     authModalTab,
-    setAuthModalTab,
-    loginUser,
+    firebaseUser,
     loginWithGoogle,
     registerDonor,
     language,
-    donors,
+    showToast,
   } = useApp();
 
-  // Mode: login or register
   const [tab, setTab] = useState<'login' | 'register'>(authModalTab);
-
-  // Register steps: 1: basic info, 2: blood & location, 3: OTP verification
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-
-  // Login form
-  const [loginPhone, setLoginPhone] = useState('');
-  const [loginError, setLoginError] = useState('');
+  const [step, setStep] = useState<1 | 2>(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Register form state
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
   const [age, setAge] = useState<number>(24);
 
@@ -44,77 +36,68 @@ export const AuthModal: React.FC = () => {
   const [isAvailable, setIsAvailable] = useState(true);
   const [bio, setBio] = useState('');
 
-  // OTP state
-  const [generatedOtp, setGeneratedOtp] = useState('');
-  const [userOtp, setUserOtp] = useState('');
-  const [otpError, setOtpError] = useState('');
-  const [isOtpSent, setIsOtpSent] = useState(false);
+  useEffect(() => {
+    setTab(authModalTab);
+    setStep(1);
+  }, [authModalTab, authModalOpen]);
+
+  useEffect(() => {
+    if (firebaseUser) {
+      if (!name && firebaseUser.displayName) setName(firebaseUser.displayName);
+      if (!email && firebaseUser.email) setEmail(firebaseUser.email);
+    }
+  }, [firebaseUser]);
 
   if (!authModalOpen) return null;
 
   const currentDivisionData = BANGLADESH_DIVISIONS.find(d => d.division === division) || BANGLADESH_DIVISIONS[0];
   const currentDistrictData = currentDivisionData.districts.find(d => d.name === district) || currentDivisionData.districts[0];
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError('');
-    if (!loginPhone.trim()) {
-      setLoginError(language === 'bn' ? 'দয়া করে মোবাইল নম্বর দিন' : 'Please enter your phone number');
-      return;
-    }
-    const success = loginUser(loginPhone);
-    if (success) {
+  const handleGoogleLogin = async () => {
+    setIsSubmitting(true);
+    const status = await loginWithGoogle();
+    setIsSubmitting(false);
+    if (status === 'signed_in') {
       setAuthModalOpen(false);
-    } else {
-      setLoginError(
-        language === 'bn'
-          ? 'এই নম্বরে কোনো রক্তদাতা পাওয়া যায়নি। দয়া করে সঠিক নম্বর দিন অথবা নিচে ডেমো নম্বর দিয়ে চেষ্টা করুন।'
-          : 'Donor not found with this phone number. Please check or register.'
-      );
+    } else if (status === 'needs_profile') {
+      setTab('register');
+      setStep(1);
     }
   };
 
-  const startOtpFlow = () => {
-    if (!name || !phone) {
-      alert(language === 'bn' ? 'নাম এবং মোবাইল নম্বর দেওয়া আবশ্যক' : 'Name and Phone are required');
-      return;
-    }
-    // Generate 4-digit OTP
-    const code = Math.floor(1000 + Math.random() * 9000).toString();
-    setGeneratedOtp(code);
-    setIsOtpSent(true);
-    setStep(3);
-  };
-
-  const handleVerifyOtp = (e: React.FormEvent) => {
+  const handleCompleteRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
-    setOtpError('');
-    if (userOtp.trim() !== generatedOtp.trim()) {
-      setOtpError(language === 'bn' ? 'ভুল ওটিপি কোড! আবার চেষ্টা করুন।' : 'Invalid OTP code! Please try again.');
+    if (!name.trim() || phone.trim().length < 6) {
+      showToast(
+        language === 'bn' ? 'দয়া করে সঠিক নাম ও মোবাইল নম্বর দিন।' : 'Please enter valid name and phone number.',
+        'error'
+      );
+      setStep(1);
       return;
     }
 
-    // Register user
-    registerDonor({
-      name,
-      phone,
-      email: email || `${phone}@roktobondhu.org`,
+    setIsSubmitting(true);
+    const created = await registerDonor({
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email.trim() || firebaseUser?.email || '',
       bloodGroup,
       division,
       district,
       upazila,
-      address: address || `${upazila}, ${district}`,
+      address: address.trim() || `${upazila}, ${district}`,
       lastDonationDate: lastDonationDate || '',
       isAvailable,
-      bio: bio || 'স্বেচ্ছায় রক্তদান করি। মানবতার পাশে দাঁড়াতে প্রস্তুত।',
+      bio: bio.trim() || 'স্বেচ্ছায় রক্তদান করি। মানবতার পাশে দাঁড়াতে প্রস্তুত।',
       gender,
-      age: Number(age) || 25,
+      age: Number(age) >= 16 && Number(age) <= 100 ? Math.round(Number(age)) : 24,
     });
+    setIsSubmitting(false);
 
-    setAuthModalOpen(false);
-    // Reset state
-    setStep(1);
-    setUserOtp('');
+    if (created) {
+      setAuthModalOpen(false);
+      setStep(1);
+    }
   };
 
   return (
@@ -154,103 +137,66 @@ export const AuthModal: React.FC = () => {
                 : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400'
             }`}
           >
-            {language === 'bn' ? 'নতুন রক্তদাতা নিবন্ধন' : 'Join as Blood Donor'}
+            {language === 'bn' ? 'রক্তদাতা নিবন্ধন' : 'Join as Blood Donor'}
           </button>
         </div>
 
-        {/* LOGIN FORM */}
+        {/* LOGIN TAB (Google Authentication) */}
         {tab === 'login' && (
-          <form onSubmit={handleLoginSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-                {language === 'bn' ? 'মোবাইল নম্বর' : 'Mobile Phone Number'}
-              </label>
-              <div className="relative">
-                <Phone className="absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
-                <input
-                  type="tel"
-                  required
-                  placeholder="01712345678"
-                  value={loginPhone}
-                  onChange={e => setLoginPhone(e.target.value)}
-                  className="w-full rounded-lg border border-neutral-300 pl-10 pr-3 py-2 text-sm focus:border-rose-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
-                />
+          <div className="space-y-4 py-2">
+            <div className="text-center space-y-2">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+                <ShieldCheck className="h-6 w-6" />
               </div>
+              <h3 className="text-base font-bold text-neutral-900 dark:text-white">
+                {language === 'bn' ? 'গুগল অ্যাকাউন্ট দিয়ে নিরাপদ লগইন' : 'Secure Sign In with Google'}
+              </h3>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-sm mx-auto leading-relaxed">
+                {language === 'bn'
+                  ? 'আপনার রক্তদাতা প্রোফাইল, জরুরি আবেদন ও সরাসরি চ্যাট ব্যবহার করতে গুগল অ্যাকাউন্ট দিয়ে প্রবেশ করুন।'
+                  : 'Use your verified Google account to manage your donor profile, post requests, and chat safely.'}
+              </p>
             </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-                {language === 'bn' ? 'পাসওয়ার্ড' : 'Password'}
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
-                <input
-                  type="password"
-                  placeholder="••••••••"
-                  className="w-full rounded-lg border border-neutral-300 pl-10 pr-3 py-2 text-sm focus:border-rose-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
-                />
-              </div>
-            </div>
-
-            {loginError && (
-              <div className="rounded-lg bg-rose-50 p-2.5 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-                {loginError}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-rose-600 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 active:scale-98 transition-all"
-            >
-              {language === 'bn' ? 'লগইন করুন' : 'Log In'}
-            </button>
 
             <button
               type="button"
-              onClick={async () => {
-                const ok = await loginWithGoogle();
-                if (ok) setAuthModalOpen(false);
-              }}
-              className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-xs"
+              disabled={isSubmitting}
+              onClick={handleGoogleLogin}
+              className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-3 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-sm disabled:opacity-50"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24">
+              <svg className="h-5 w-5" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
               </svg>
-              <span>{language === 'bn' ? 'গুগল অ্যাকাউন্ট দিয়ে লগইন করুন' : 'Sign in with Google'}</span>
+              <span>
+                {isSubmitting
+                  ? language === 'bn' ? 'প্রক্রিয়াধীন...' : 'Signing in...'
+                  : language === 'bn' ? 'গুগল অ্যাকাউন্ট দিয়ে এগিয়ে যান' : 'Continue with Google'}
+              </span>
             </button>
 
-            {/* Quick Demo Logins for smooth evaluation */}
-            <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800">
-              <p className="text-[11px] font-medium text-neutral-500 mb-2">
-                {language === 'bn' ? 'দ্রুত টেস্ট লগইন করুন (ডেমো ইউজার):' : 'Quick demo accounts:'}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {donors.slice(0, 3).map(d => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => {
-                      loginUser(d.phone);
-                      setAuthModalOpen(false);
-                    }}
-                    className="rounded-md bg-neutral-100 px-2 py-1 text-[11px] text-neutral-700 hover:bg-rose-50 hover:text-rose-600 dark:bg-neutral-800 dark:text-neutral-300"
-                  >
-                    {d.name} ({d.bloodGroup})
-                  </button>
-                ))}
-              </div>
+            <div className="pt-2 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('register');
+                  setStep(1);
+                }}
+                className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-400"
+              >
+                {language === 'bn' ? 'নতুন রক্তদাতা হিসেবে নিবন্ধন করতে এখানে ক্লিক করুন' : 'New here? Register as a donor'}
+              </button>
             </div>
-          </form>
+          </div>
         )}
 
-        {/* REGISTRATION FORM (3 Steps with OTP) */}
+        {/* REGISTRATION TAB (2 Steps, Backed by Google Auth & Firestore) */}
         {tab === 'register' && (
-          <div>
+          <form onSubmit={handleCompleteRegistration}>
             {/* Step Indicators */}
-            <div className="flex items-center justify-between mb-4 px-2">
+            <div className="flex items-center justify-center gap-4 mb-5">
               <div className="flex items-center gap-1.5">
                 <span className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold ${
                   step >= 1 ? 'bg-rose-600 text-white' : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800'
@@ -258,32 +204,32 @@ export const AuthModal: React.FC = () => {
                   1
                 </span>
                 <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                  {language === 'bn' ? 'তথ্য' : 'Info'}
+                  {language === 'bn' ? 'ব্যক্তিগত তথ্য' : 'Personal Info'}
                 </span>
               </div>
-              <div className="h-0.5 w-8 bg-neutral-200 dark:bg-neutral-700" />
+              <div className="h-0.5 w-10 bg-neutral-200 dark:bg-neutral-700" />
               <div className="flex items-center gap-1.5">
                 <span className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                  step >= 2 ? 'bg-rose-600 text-white' : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800'
+                  step === 2 ? 'bg-rose-600 text-white' : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800'
                 }`}>
                   2
                 </span>
                 <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                  {language === 'bn' ? 'রক্ত ও এলাকা' : 'Blood & Area'}
-                </span>
-              </div>
-              <div className="h-0.5 w-8 bg-neutral-200 dark:bg-neutral-700" />
-              <div className="flex items-center gap-1.5">
-                <span className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                  step === 3 ? 'bg-rose-600 text-white' : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800'
-                }`}>
-                  3
-                </span>
-                <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                  {language === 'bn' ? 'ওটিপি' : 'OTP'}
+                  {language === 'bn' ? 'রক্তের গ্রুপ ও এলাকা' : 'Blood & Area'}
                 </span>
               </div>
             </div>
+
+            {firebaseUser && (
+              <div className="mb-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 px-3 py-2 text-[11px] text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                <span>
+                  {language === 'bn'
+                    ? `গুগল অ্যাকাউন্ট সংযুক্ত: ${firebaseUser.email}`
+                    : `Connected Google account: ${firebaseUser.email}`}
+                </span>
+              </div>
+            )}
 
             {/* STEP 1: Basic Info */}
             {step === 1 && (
@@ -307,7 +253,7 @@ export const AuthModal: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-                    {language === 'bn' ? 'মোবাইল নম্বর (ভেরিফিকেশনের জন্য)' : 'Mobile Number (for verification)'} *
+                    {language === 'bn' ? 'মোবাইল নম্বর' : 'Mobile Number'} *
                   </label>
                   <div className="relative">
                     <Phone className="absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
@@ -325,7 +271,7 @@ export const AuthModal: React.FC = () => {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-                      {language === 'bn' ? 'ইমেইল (ঐচ্ছিক)' : 'Email (Optional)'}
+                      {language === 'bn' ? 'ইমেইল' : 'Email'}
                     </label>
                     <div className="relative">
                       <Mail className="absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
@@ -353,45 +299,34 @@ export const AuthModal: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-                      {language === 'bn' ? 'পাসওয়ার্ড' : 'Password'}
-                    </label>
-                    <input
-                      type="password"
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={e => setPassword(e.target.value)}
-                      className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-                      {language === 'bn' ? 'লিঙ্গ' : 'Gender'}
-                    </label>
-                    <select
-                      value={gender}
-                      onChange={e => setGender(e.target.value as any)}
-                      className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
-                    >
-                      <option value="male">{language === 'bn' ? 'পুরুষ' : 'Male'}</option>
-                      <option value="female">{language === 'bn' ? 'নারী' : 'Female'}</option>
-                      <option value="other">{language === 'bn' ? 'অন্যান্য' : 'Other'}</option>
-                    </select>
-                  </div>
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                    {language === 'bn' ? 'লিঙ্গ' : 'Gender'}
+                  </label>
+                  <select
+                    value={gender}
+                    onChange={e => setGender(e.target.value as 'male' | 'female' | 'other')}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                  >
+                    <option value="male">{language === 'bn' ? 'পুরুষ' : 'Male'}</option>
+                    <option value="female">{language === 'bn' ? 'নারী' : 'Female'}</option>
+                    <option value="other">{language === 'bn' ? 'অন্যান্য' : 'Other'}</option>
+                  </select>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => {
-                    if (!name.trim() || !phone.trim()) {
-                      alert(language === 'bn' ? 'দয়া করে নাম ও মোবাইল নম্বর পূরণ করুন' : 'Please fill name and mobile number');
+                    if (!name.trim() || phone.trim().length < 6) {
+                      showToast(
+                        language === 'bn' ? 'দয়া করে নাম ও সঠিক মোবাইল নম্বর পূরণ করুন' : 'Please enter valid name and mobile number',
+                        'error'
+                      );
                       return;
                     }
                     setStep(2);
                   }}
-                  className="w-full mt-4 flex items-center justify-center gap-2 rounded-lg bg-rose-600 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 transition-colors"
+                  className="w-full mt-2 flex items-center justify-center gap-2 rounded-lg bg-rose-600 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 transition-colors"
                 >
                   <span>{language === 'bn' ? 'পরবর্তী ধাপ' : 'Next Step'}</span>
                   <ArrowRight className="h-4 w-4" />
@@ -402,7 +337,6 @@ export const AuthModal: React.FC = () => {
             {/* STEP 2: Blood Group & Location */}
             {step === 2 && (
               <div className="space-y-3">
-                {/* Blood Group Selector */}
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                     {language === 'bn' ? 'আপনার রক্তের গ্রুপ সিলেক্ট করুন' : 'Select Blood Group'} *
@@ -425,7 +359,6 @@ export const AuthModal: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Division, District, Upazila */}
                 <div className="grid grid-cols-3 gap-2">
                   <div>
                     <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
@@ -505,7 +438,19 @@ export const AuthModal: React.FC = () => {
                   />
                 </div>
 
-                {/* Last Donation Date */}
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                    {language === 'bn' ? 'সংক্ষিপ্ত বার্তা (ঐচ্ছিক)' : 'Short Bio (Optional)'}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="যেমন: জরুরি রক্তের প্রয়োজনে যোগাযোগ করুন"
+                    value={bio}
+                    onChange={e => setBio(e.target.value)}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-1.5 text-xs dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                  />
+                </div>
+
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
@@ -559,92 +504,22 @@ export const AuthModal: React.FC = () => {
                     <span>{language === 'bn' ? 'পিছনে' : 'Back'}</span>
                   </button>
                   <button
-                    type="button"
-                    onClick={startOtpFlow}
-                    className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-rose-600 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition-colors"
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-rose-600 py-2.5 text-xs font-bold text-white hover:bg-rose-700 transition-colors disabled:opacity-50"
                   >
-                    <span>{language === 'bn' ? 'ওটিপি ভেরিফিকেশনে যান' : 'Verify via OTP'}</span>
-                    <ArrowRight className="h-4 w-4" />
+                    <span>
+                      {isSubmitting
+                        ? language === 'bn' ? 'সংরক্ষণ হচ্ছে...' : 'Saving...'
+                        : firebaseUser
+                        ? language === 'bn' ? 'নিবন্ধন সম্পন্ন করুন' : 'Complete Registration'
+                        : language === 'bn' ? 'গুগল দিয়ে যাচাই করে নিবন্ধন করুন' : 'Verify via Google & Register'}
+                    </span>
                   </button>
                 </div>
               </div>
             )}
-
-            {/* STEP 3: OTP Verification */}
-            {step === 3 && (
-              <form onSubmit={handleVerifyOtp} className="space-y-4">
-                <div className="text-center">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-300 mb-2">
-                    <ShieldCheck className="h-6 w-6" />
-                  </div>
-                  <h4 className="text-sm font-bold text-neutral-900 dark:text-white">
-                    {language === 'bn' ? 'মোবাইল নম্বর যাচাইকরণ' : 'Phone Verification'}
-                  </h4>
-                  <p className="text-xs text-neutral-500 mt-1">
-                    {language === 'bn'
-                      ? `${phone} নম্বরে ৪ ডিজিটের একটি ওটিপি কোড পাঠানো হয়েছে`
-                      : `A 4-digit OTP code has been sent to ${phone}`}
-                  </p>
-                </div>
-
-                {/* Simulated SMS banner for transparent and effortless testing */}
-                <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 dark:border-rose-900 dark:bg-rose-950/30">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-rose-800 dark:text-rose-200">
-                      📩 {language === 'bn' ? 'সিমুলেটেড এসএমএস' : 'Simulated SMS'}:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setUserOtp(generatedOtp)}
-                      className="text-xs font-bold text-rose-600 hover:underline"
-                    >
-                      {language === 'bn' ? 'কোড বসান [ ' + generatedOtp + ' ]' : 'Autofill [' + generatedOtp + ']'}
-                    </button>
-                  </div>
-                  <p className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">
-                    "রক্তবন্ধু ওটিপি কোড: <strong className="text-sm font-mono tracking-wider">{generatedOtp}</strong>। কাউকে শেয়ার করবেন না।"
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1 text-center">
-                    {language === 'bn' ? '৪ ডিজিটের কোড দিন' : 'Enter 4-Digit Code'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={4}
-                    value={userOtp}
-                    onChange={e => setUserOtp(e.target.value)}
-                    placeholder="••••"
-                    className="w-36 mx-auto block text-center font-mono text-2xl tracking-[0.5em] rounded-lg border border-neutral-300 py-2 focus:border-rose-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
-                  />
-                </div>
-
-                {otpError && (
-                  <p className="text-xs text-center text-rose-600 dark:text-rose-400 font-medium">
-                    {otpError}
-                  </p>
-                )}
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setStep(2)}
-                    className="rounded-lg border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300"
-                  >
-                    {language === 'bn' ? 'পিছনে' : 'Back'}
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 rounded-lg bg-rose-600 py-2.5 text-xs font-semibold text-white hover:bg-rose-700 transition-colors shadow-md shadow-rose-600/20"
-                  >
-                    {language === 'bn' ? 'যাচাই সম্পন্ন করে নিবন্ধন করুন' : 'Verify & Complete Registration'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
+          </form>
         )}
       </div>
     </div>
