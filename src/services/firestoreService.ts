@@ -7,6 +7,7 @@ import {
   updateDoc,
   deleteDoc,
   query,
+  where,
   orderBy,
   limit,
 } from 'firebase/firestore';
@@ -21,6 +22,8 @@ import {
   ReportItem,
   SiteSettings,
   AdminEntry,
+  DonationApplication,
+  DonationApplicationStatus,
 } from '../types';
 
 const cleanId = (prefix: string) =>
@@ -737,6 +740,123 @@ export const firestoreService = {
     const path = `admins/${uid}`;
     try {
       await deleteDoc(doc(db, 'admins', uid));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  },
+
+  // ---------------- DONATION APPLICATIONS (USER PROFILE DONATION FORMS) ----------------
+  async listMyDonationApplications(uid: string): Promise<DonationApplication[]> {
+    if (!auth.currentUser || auth.currentUser.uid !== uid) return [];
+    const path = 'donation_applications';
+    try {
+      const snap = await getDocs(
+        query(collection(db, path), where('donorUserId', '==', uid), limit(50))
+      );
+      return snap.docs
+        .map(d => d.data() as DonationApplication)
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, path);
+      return [];
+    }
+  },
+
+  async listIncomingDonationApplications(uid: string): Promise<DonationApplication[]> {
+    if (!auth.currentUser || auth.currentUser.uid !== uid) return [];
+    const path = 'donation_applications';
+    try {
+      const snap = await getDocs(
+        query(collection(db, path), where('targetRequestOwnerId', '==', uid), limit(50))
+      );
+      return snap.docs
+        .map(d => d.data() as DonationApplication)
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, path);
+      return [];
+    }
+  },
+
+  async listAllDonationApplications(): Promise<DonationApplication[]> {
+    const path = 'donation_applications';
+    try {
+      const snap = await getDocs(
+        query(collection(db, path), orderBy('createdAt', 'desc'), limit(100))
+      );
+      return snap.docs.map(d => d.data() as DonationApplication);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, path);
+      return [];
+    }
+  },
+
+  async createDonationApplication(
+    appData: Omit<DonationApplication, 'id' | 'donorUserId' | 'status' | 'createdAt' | 'updatedAt'>
+  ): Promise<DonationApplication> {
+    if (!auth.currentUser) throw new Error('Authentication required');
+    const id = cleanId('dapp');
+    const now = new Date().toISOString();
+    const path = `donation_applications/${id}`;
+
+    const payload: DonationApplication = {
+      id,
+      donorUserId: auth.currentUser.uid,
+      donorName: (appData.donorName || 'রক্তদাতা').trim().substring(0, 100),
+      bloodGroup: appData.bloodGroup,
+      contactPhone: appData.contactPhone.trim().substring(0, 30),
+      age: Math.max(18, Math.min(65, Math.round(appData.age || 24))),
+      weightKg: Math.max(45, Math.min(200, Math.round(appData.weightKg || 55))),
+      division: (appData.division || 'ঢাকা').substring(0, 50),
+      district: (appData.district || 'ঢাকা').substring(0, 50),
+      upazila: (appData.upazila || '').substring(0, 50),
+      donationType: appData.donationType,
+      preferredDate: (appData.preferredDate || now.split('T')[0]).substring(0, 20),
+      preferredTimeSlot: appData.preferredTimeSlot || 'anytime',
+      preferredHospital: (appData.preferredHospital || '').trim().substring(0, 200),
+      healthConfirmed: Boolean(appData.healthConfirmed),
+      voluntaryConsent: Boolean(appData.voluntaryConsent),
+      notes: (appData.notes || '').trim().substring(0, 500),
+      status: 'submitted',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (appData.donationType === 'request_response' && appData.targetRequestId) {
+      payload.targetRequestId = appData.targetRequestId.substring(0, 128);
+      if (appData.targetRequestOwnerId) {
+        payload.targetRequestOwnerId = appData.targetRequestOwnerId.substring(0, 128);
+      }
+      if (appData.targetPatientName) {
+        payload.targetPatientName = appData.targetPatientName.trim().substring(0, 100);
+      }
+    }
+
+    try {
+      await setDoc(doc(db, 'donation_applications', id), payload);
+      return payload;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+      return payload;
+    }
+  },
+
+  async updateDonationApplicationStatus(id: string, status: DonationApplicationStatus): Promise<void> {
+    const path = `donation_applications/${id}`;
+    try {
+      await updateDoc(doc(db, 'donation_applications', id), {
+        status,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async deleteDonationApplication(id: string): Promise<void> {
+    const path = `donation_applications/${id}`;
+    try {
+      await deleteDoc(doc(db, 'donation_applications', id));
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }

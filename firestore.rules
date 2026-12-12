@@ -282,6 +282,46 @@ service cloud.firestore {
         data.createdAt is string && data.createdAt.size() <= 60;
     }
 
+    function isValidDonationApplication(data) {
+      return data.keys().hasAll([
+          'id', 'donorUserId', 'donorName', 'bloodGroup', 'contactPhone',
+          'age', 'weightKg', 'district', 'donationType', 'preferredDate',
+          'preferredTimeSlot', 'healthConfirmed', 'voluntaryConsent',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'donorUserId', 'donorName', 'bloodGroup', 'contactPhone',
+          'age', 'weightKg', 'division', 'district', 'upazila',
+          'donationType', 'targetRequestId', 'targetRequestOwnerId', 'targetPatientName',
+          'preferredDate', 'preferredTimeSlot', 'preferredHospital',
+          'healthConfirmed', 'voluntaryConsent', 'notes', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.donorUserId is string && data.donorUserId.size() <= 128 &&
+        data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 100 &&
+        isValidBloodGroup(data.bloodGroup) &&
+        data.contactPhone is string && data.contactPhone.size() >= 6 && data.contactPhone.size() <= 30 &&
+        data.age is int && data.age >= 18 && data.age <= 65 &&
+        data.weightKg is int && data.weightKg >= 45 && data.weightKg <= 200 &&
+        (!('division' in data) || (data.division is string && data.division.size() <= 50)) &&
+        data.district is string && data.district.size() <= 50 &&
+        (!('upazila' in data) || (data.upazila is string && data.upazila.size() <= 50)) &&
+        data.donationType in ['voluntary_pledge', 'request_response'] &&
+        (!('targetRequestId' in data) || (data.targetRequestId is string && data.targetRequestId.size() <= 128)) &&
+        (!('targetRequestOwnerId' in data) || (data.targetRequestOwnerId is string && data.targetRequestOwnerId.size() <= 128)) &&
+        (!('targetPatientName' in data) || (data.targetPatientName is string && data.targetPatientName.size() <= 100)) &&
+        data.preferredDate is string && data.preferredDate.size() >= 1 && data.preferredDate.size() <= 20 &&
+        data.preferredTimeSlot in ['morning', 'afternoon', 'evening', 'anytime'] &&
+        (!('preferredHospital' in data) || (data.preferredHospital is string && data.preferredHospital.size() <= 200)) &&
+        data.healthConfirmed == true &&
+        data.voluntaryConsent == true &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.status in ['submitted', 'approved', 'completed', 'cancelled'] &&
+        data.createdAt is string && data.createdAt.size() <= 60 &&
+        data.updatedAt is string && data.updatedAt.size() <= 60;
+    }
+
     // 1. Public Users Collection (Donor Discovery & Chat Identity - Non-PII)
     match /users/{userId} {
       allow get: if isValidId(userId);
@@ -528,6 +568,63 @@ service cloud.firestore {
         incoming().uid == adminUid;
 
       allow delete: if isSuperAdmin() && isValidId(adminUid);
+    }
+
+    // 9. User Blood Donation Applications & Health Screening Forms
+    match /donation_applications/{applicationId} {
+      allow get: if isSignedIn() &&
+        isValidId(applicationId) &&
+        (
+          existing().donorUserId == request.auth.uid ||
+          ('targetRequestOwnerId' in existing() && existing().targetRequestOwnerId == request.auth.uid) ||
+          isAdmin()
+        );
+
+      allow list: if isSignedIn() && (
+        resource.data.donorUserId == request.auth.uid ||
+        ('targetRequestOwnerId' in resource.data && resource.data.targetRequestOwnerId == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(applicationId) &&
+        isValidDonationApplication(incoming()) &&
+        incoming().donorUserId == request.auth.uid &&
+        incoming().status == 'submitted' &&
+        (
+          !('targetRequestId' in incoming()) ||
+          incoming().targetRequestId == '' ||
+          (
+            isValidId(incoming().targetRequestId) &&
+            exists(/databases/$(database)/documents/blood_requests/$(incoming().targetRequestId))
+          )
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(applicationId) &&
+        isValidDonationApplication(incoming()) &&
+        incoming().donorUserId == existing().donorUserId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            existing().donorUserId == request.auth.uid &&
+            existing().status in ['submitted', 'approved'] &&
+            incoming().status in ['completed', 'cancelled'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            'targetRequestOwnerId' in existing() &&
+            existing().targetRequestOwnerId == request.auth.uid &&
+            existing().status == 'submitted' &&
+            incoming().status in ['approved', 'completed'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() &&
+        isValidId(applicationId) &&
+        (isAdmin() || existing().donorUserId == request.auth.uid);
     }
   }
 }

@@ -278,6 +278,70 @@
         "createdAt": { "type": "string", "maxLength": 60 }
       },
       "required": ["uid", "email", "name", "addedBy", "createdAt"]
+    },
+    "DonationApplication": {
+      "title": "DonationApplication",
+      "description": "Blood donation application and health eligibility form submitted by a user from their profile",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "donorUserId": { "type": "string", "maxLength": 128 },
+        "donorName": { "type": "string", "maxLength": 100 },
+        "bloodGroup": {
+          "type": "string",
+          "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
+          "maxLength": 10
+        },
+        "contactPhone": { "type": "string", "maxLength": 30 },
+        "age": { "type": "integer" },
+        "weightKg": { "type": "integer" },
+        "division": { "type": "string", "maxLength": 50 },
+        "district": { "type": "string", "maxLength": 50 },
+        "upazila": { "type": "string", "maxLength": 50 },
+        "donationType": {
+          "type": "string",
+          "enum": ["voluntary_pledge", "request_response"],
+          "maxLength": 30
+        },
+        "targetRequestId": { "type": "string", "maxLength": 128 },
+        "targetRequestOwnerId": { "type": "string", "maxLength": 128 },
+        "targetPatientName": { "type": "string", "maxLength": 100 },
+        "preferredDate": { "type": "string", "maxLength": 20 },
+        "preferredTimeSlot": {
+          "type": "string",
+          "enum": ["morning", "afternoon", "evening", "anytime"],
+          "maxLength": 20
+        },
+        "preferredHospital": { "type": "string", "maxLength": 200 },
+        "healthConfirmed": { "type": "boolean" },
+        "voluntaryConsent": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["submitted", "approved", "completed", "cancelled"],
+          "maxLength": 20
+        },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": [
+        "id",
+        "donorUserId",
+        "donorName",
+        "bloodGroup",
+        "contactPhone",
+        "age",
+        "weightKg",
+        "district",
+        "donationType",
+        "preferredDate",
+        "preferredTimeSlot",
+        "healthConfirmed",
+        "voluntaryConsent",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -328,6 +392,10 @@
     "/admins/{adminUid}": {
       "schema": "AdminEntry",
       "description": "Delegated admin access allowlist managed by super admin"
+    },
+    "/donation_applications/{applicationId}": {
+      "schema": "DonationApplication",
+      "description": "User-submitted blood donation eligibility and scheduling applications"
     }
   }
 }

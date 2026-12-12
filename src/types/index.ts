@@ -162,3 +162,32 @@ export interface AdminEntry {
   createdAt: string;
 }
 
+export type DonationApplicationType = 'voluntary_pledge' | 'request_response';
+export type PreferredTimeSlot = 'morning' | 'afternoon' | 'evening' | 'anytime';
+export type DonationApplicationStatus = 'submitted' | 'approved' | 'completed' | 'cancelled';
+
+export interface DonationApplication {
+  id: string;
+  donorUserId: string;
+  donorName: string;
+  bloodGroup: BloodGroup;
+  contactPhone: string;
+  age: number;
+  weightKg: number;
+  division?: string;
+  district: string;
+  upazila?: string;
+  donationType: DonationApplicationType;
+  targetRequestId?: string;
+  targetRequestOwnerId?: string;
+  targetPatientName?: string;
+  preferredDate: string;
+  preferredTimeSlot: PreferredTimeSlot;
+  preferredHospital?: string;
+  healthConfirmed: boolean;
+  voluntaryConsent: boolean;
+  notes?: string;
+  status: DonationApplicationStatus;
+  createdAt: string;
+  updatedAt: string;
+}

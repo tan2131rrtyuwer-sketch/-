@@ -11,6 +11,8 @@ import {
   DonationRecord,
   SiteSettings,
   AdminEntry,
+  DonationApplication,
+  DonationApplicationStatus,
 } from '../types';
 import { ChatUser } from '../types/chat';
 import { safeStorage } from '../utils/storage';
@@ -42,6 +44,9 @@ interface AppContextType {
   hospitals: Hospital[];
   stories: SuccessStory[];
   donationRecords: DonationRecord[];
+  donationApplications: DonationApplication[];
+  incomingDonationApplications: DonationApplication[];
+  allDonationApplications: DonationApplication[];
   currentUser: Donor | null;
   firebaseUser: FirebaseUser | null;
   authReady: boolean;
@@ -69,6 +74,7 @@ interface AppContextType {
     reqData: Omit<BloodRequest, 'id' | 'createdAt' | 'status' | 'isVerified' | 'postedByUserId'>
   ) => Promise<BloodRequest | null>;
   markRequestFulfilled: (id: string) => Promise<void>;
+  cancelRequest: (id: string) => Promise<void>;
   deleteRequest: (id: string) => Promise<void>;
   addHospital: (
     hospitalData: Omit<Hospital, 'id' | 'addedByUserId' | 'createdAt'>
@@ -82,6 +88,15 @@ interface AppContextType {
   ) => Promise<void>;
   resolveReport: (id: string, action: 'dismiss' | 'block') => Promise<void>;
   addDonationRecord: (record: Omit<DonationRecord, 'id'>) => Promise<void>;
+  submitDonationApplication: (
+    appData: Omit<DonationApplication, 'id' | 'donorUserId' | 'status' | 'createdAt' | 'updatedAt'>
+  ) => Promise<DonationApplication | null>;
+  updateDonationApplicationStatus: (
+    id: string,
+    status: DonationApplicationStatus,
+    options?: { logDonationHospital?: string; logDonationRecipient?: string }
+  ) => Promise<boolean>;
+  deleteDonationApplication: (id: string) => Promise<boolean>;
   markNotificationRead: (id: string) => void;
   clearNotifications: () => void;
   refreshData: () => Promise<void>;
@@ -201,6 +216,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
   const [stories, setStories] = useState<SuccessStory[]>([]);
   const [donationRecords, setDonationRecords] = useState<DonationRecord[]>([]);
+  const [donationApplications, setDonationApplications] = useState<DonationApplication[]>([]);
+  const [incomingDonationApplications, setIncomingDonationApplications] = useState<DonationApplication[]>([]);
+  const [allDonationApplications, setAllDonationApplications] = useState<DonationApplication[]>([]);
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [admins, setAdmins] = useState<AdminEntry[]>([]);
@@ -300,14 +318,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setFirebaseUser(user);
       if (user) {
         try {
-          const [profile, donations, coAdminFlag] = await Promise.all([
+          const [profile, donations, coAdminFlag, myApps, incomingApps] = await Promise.all([
             firestoreService.getDonorProfile(user.uid).catch(() => null),
             firestoreService.listDonations(user.uid).catch(() => []),
             firestoreService.isUserCoAdmin(user.uid).catch(() => false),
+            firestoreService.listMyDonationApplications(user.uid).catch(() => []),
+            firestoreService.listIncomingDonationApplications(user.uid).catch(() => []),
           ]);
           setCurrentUser(profile);
           setDonationRecords(donations);
           setIsCoAdmin(coAdminFlag);
+          setDonationApplications(myApps);
+          setIncomingDonationApplications(incomingApps);
 
           if (profile) {
             chatService
@@ -326,11 +348,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } catch {
           setCurrentUser(null);
           setDonationRecords([]);
+          setDonationApplications([]);
+          setIncomingDonationApplications([]);
           setIsCoAdmin(false);
         }
       } else {
         setCurrentUser(null);
         setDonationRecords([]);
+        setDonationApplications([]);
+        setIncomingDonationApplications([]);
+        setAllDonationApplications([]);
         setReports([]);
         setAdmins([]);
         setIsCoAdmin(false);
@@ -383,21 +410,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => unsubscribe();
   }, []);
 
-  // Load admin-only data (reports, full donor registry, co-admins) when admin logs in
+  // Load admin-only data (reports, full donor registry, co-admins, all donation applications) when admin logs in
   useEffect(() => {
     if (!isAdmin) {
       setReports([]);
       setAdmins([]);
+      setAllDonationApplications([]);
       return;
     }
     Promise.all([
       firestoreService.listReports().catch(() => []),
       firestoreService.listDonors().catch(() => []),
       firestoreService.listAdmins().catch(() => []),
-    ]).then(([repList, fullDonors, adminList]) => {
+      firestoreService.listAllDonationApplications().catch(() => []),
+    ]).then(([repList, fullDonors, adminList, allApps]) => {
       setReports(repList);
       if (fullDonors.length > 0) setDonors(fullDonors);
       setAdmins(adminList);
+      setAllDonationApplications(allApps);
     });
   }, [isAdmin]);
 
@@ -695,6 +725,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const cancelRequest = async (id: string) => {
+    try {
+      await firestoreService.updateBloodRequestStatus(id, 'cancelled');
+      setRequests(prev => prev.map(r => (r.id === id ? { ...r, status: 'cancelled' } : r)));
+      showToast(language === 'bn' ? 'রক্তের আবেদন বাতিল করা হয়েছে।' : 'Request cancelled.');
+    } catch {
+      showToast(language === 'bn' ? 'আবেদন বাতিল করা যায়নি।' : 'Permission denied.', 'error');
+    }
+  };
+
   const deleteRequest = async (id: string) => {
     try {
       await firestoreService.deleteBloodRequest(id);
@@ -835,6 +875,115 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'bn' ? 'রক্তদানের রেকর্ড সংরক্ষণ করা হয়েছে।' : 'Donation logged!');
     } catch {
       showToast(language === 'bn' ? 'রক্তদান রেকর্ড যোগ করা যায়নি।' : 'Failed to log donation.', 'error');
+    }
+  };
+
+  const submitDonationApplication = async (
+    appData: Omit<DonationApplication, 'id' | 'donorUserId' | 'status' | 'createdAt' | 'updatedAt'>
+  ): Promise<DonationApplication | null> => {
+    if (!auth.currentUser) {
+      setAuthModalTab('login');
+      setAuthModalOpen(true);
+      showToast(language === 'bn' ? 'রক্তদানের ফরম জমা দিতে আগে লগইন করুন।' : 'Sign in first.', 'info');
+      return null;
+    }
+    try {
+      const created = await firestoreService.createDonationApplication(appData);
+      setDonationApplications(prev => [created, ...prev]);
+      if (isAdmin) {
+        setAllDonationApplications(prev => [created, ...prev]);
+      }
+
+      if (currentUser && appData.donationType === 'voluntary_pledge' && !currentUser.isAvailable) {
+        const updatedProfile: Donor = { ...currentUser, isAvailable: true };
+        await firestoreService.saveDonorProfile(auth.currentUser.uid, updatedProfile).catch(() => {});
+        setCurrentUser(updatedProfile);
+        setDonors(prev => prev.map(d => (d.id === updatedProfile.id ? updatedProfile : d)));
+      }
+
+      setNotifications(prev => [
+        {
+          id: `notif-dapp-${Date.now()}`,
+          title: language === 'bn' ? 'রক্তদানের ফরম জমা হয়েছে' : 'Donation Form Submitted',
+          message:
+            created.donationType === 'request_response' && created.targetPatientName
+              ? `আপনি "${created.targetPatientName}"-এর জন্য রক্তদানের ফরম পূরণ করেছেন।`
+              : `আপনার স্বেচ্ছায় রক্তদানের ফরম (${created.bloodGroup}) সফলভাবে সংরক্ষিত হয়েছে।`,
+          timestamp: language === 'bn' ? 'এইমাত্র' : 'Just now',
+          read: false,
+          type: 'system',
+        },
+        ...prev,
+      ]);
+
+      showToast(
+        language === 'bn'
+          ? 'আপনার রক্তদানের ফরম সফলভাবে জমা হয়েছে!'
+          : 'Your blood donation form has been submitted!'
+      );
+      return created;
+    } catch {
+      showToast(
+        language === 'bn' ? 'রক্তদানের ফরম জমা দিতে সমস্যা হয়েছে।' : 'Failed to submit donation form.',
+        'error'
+      );
+      return null;
+    }
+  };
+
+  const updateDonationApplicationStatus = async (
+    id: string,
+    status: DonationApplicationStatus,
+    options?: { logDonationHospital?: string; logDonationRecipient?: string }
+  ): Promise<boolean> => {
+    try {
+      await firestoreService.updateDonationApplicationStatus(id, status);
+      const now = new Date().toISOString();
+      setDonationApplications(prev =>
+        prev.map(a => (a.id === id ? { ...a, status, updatedAt: now } : a))
+      );
+      setIncomingDonationApplications(prev =>
+        prev.map(a => (a.id === id ? { ...a, status, updatedAt: now } : a))
+      );
+      setAllDonationApplications(prev =>
+        prev.map(a => (a.id === id ? { ...a, status, updatedAt: now } : a))
+      );
+
+      if (status === 'completed' && options?.logDonationHospital && currentUser) {
+        const targetApp = donationApplications.find(a => a.id === id);
+        if (!targetApp || targetApp.donorUserId === currentUser.id) {
+          await addDonationRecord({
+            donorId: currentUser.id,
+            date: now.split('T')[0],
+            hospital: options.logDonationHospital,
+            recipientName: options.logDonationRecipient || (language === 'bn' ? 'রোগী' : 'Patient'),
+            units: 1,
+            notes: 'প্রোফাইল রক্তদান ফরম থেকে সম্পন্ন',
+          });
+        }
+      } else {
+        showToast(
+          language === 'bn' ? 'রক্তদানের আবেদনের স্ট্যাটাস আপডেট হয়েছে।' : 'Application status updated.'
+        );
+      }
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'স্ট্যাটাস আপডেট করা যায়নি।' : 'Failed to update status.', 'error');
+      return false;
+    }
+  };
+
+  const deleteDonationApplication = async (id: string): Promise<boolean> => {
+    try {
+      await firestoreService.deleteDonationApplication(id);
+      setDonationApplications(prev => prev.filter(a => a.id !== id));
+      setIncomingDonationApplications(prev => prev.filter(a => a.id !== id));
+      setAllDonationApplications(prev => prev.filter(a => a.id !== id));
+      showToast(language === 'bn' ? 'রক্তদানের ফরমটি মুছে ফেলা হয়েছে।' : 'Donation form deleted.');
+      return true;
+    } catch {
+      showToast(language === 'bn' ? 'ফরম মুছে ফেলা যায়নি।' : 'Failed to delete donation form.', 'error');
+      return false;
     }
   };
 
@@ -1050,6 +1199,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         hospitals,
         stories,
         donationRecords,
+        donationApplications,
+        incomingDonationApplications,
+        allDonationApplications,
         currentUser,
         firebaseUser,
         authReady,
@@ -1073,6 +1225,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleAvailability,
         postBloodRequest,
         markRequestFulfilled,
+        cancelRequest,
         deleteRequest,
         addHospital,
         addSuccessStory,
@@ -1080,6 +1233,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         reportDonor,
         resolveReport,
         addDonationRecord,
+        submitDonationApplication,
+        updateDonationApplicationStatus,
+        deleteDonationApplication,
         markNotificationRead,
         clearNotifications,
         refreshData,
